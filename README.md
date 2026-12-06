@@ -1,27 +1,47 @@
-# Arı Kolonisi: ABC ile kümeleme oyunu
+# Arı Kolonisi: ABC ile kümeleme
 
 **Canlı:** https://ahmedberatai.github.io/abc-algorithm/
 
-Arılar en iyi kovan yerlerini nasıl bulur? Bu oyun, Artificial Bee Colony (ABC) algoritmasını bir çayırda polen arayan arılarla gösterir. Çiçekler veri noktaları, kovanlar küme merkezleri. Arılar ne kadar az uçarsa o kadar çok bal yapar; yani oyunun puanı kümelemenin amaç fonksiyonudur (SSE).
+Arılar polen taşıyacakları en iyi kovan yerlerini nasıl bulur? Bu uygulama, Artificial Bee Colony (ABC) algoritmasını bir çayırda çalışan arılarla gösterir. Çiçekler veri noktaları, kovanlar küme merkezleri. Arılar ne kadar az uçarsa o kadar çok bal yapar; yani puan, kümelemenin amaç fonksiyonudur (SSE).
 
-![Arılar çayırda çalışırken; sağda Bilim masası](img/oyun.jpg)
+![k-means ile ABC yarışı; sağda Bilim masası](img/oyun.jpg)
 
-## Nasıl oynanır
+## Nasıl kullanılır
 
-1. **Oyna** düğmesine bas, bir çayır seç.
-2. Kovanları sürükleyip çiçeklerin yanına koy. Bal kavanozu doldukça doğru yoldasın.
-3. **Arıları çağır.** Arı kolonisi (ABC) en iyi yeri arar. Sonunda senin balınla arıların balı karşılaştırılır ve yıldız kazanırsın.
-4. **Robotla yarış.** Robot k-means kullanır: hızlıdır ama kötü başlarsa takılır (local minimum).
-5. **Kendi çayırın.** Çayıra dokunarak çiçek ek, kovan sayısını seç, sonra aynı oyunu kendi verinle oyna.
+1. **Başla** ile bir çayır seç.
+2. Kovanları sürükleyip çiçek gruplarının ortasına yerleştir. Sağdaki bal göstergesi her harekette güncellenir.
+3. **Arıları çağır.** Koloni (ABC) hedefe ulaşana kadar çalışır; sonra senin yerleşiminle karşılaştırılır. Üç petekten kaçını doldurduğun kaydedilir.
+4. **k-means ile yarış.** Robot k-means, arılar ABC kullanır. Kurallar aşağıda.
+5. **Kendi verin.** Çayıra dokunarak çiçek ekle, kovan sayısını seç ve aynı akışı kendi verinle dene.
 
-Okuma bilmeyen çocuklar için: üst çubuktaki konuşma balonu düğmesi, tarayıcıda Türkçe ses varsa yönergeleri sesli okur.
+Okuma bilmeyen çocuklar için üst çubuktaki konuşma balonu, tarayıcıda Türkçe ses varsa yönergeleri sesli okur.
+
+## Yarış kuralı: hedefe ilk ulaşan kazanır
+
+İki taraf ortak bir **FE saatiyle** ilerler: ekrandaki her an, ikisi de aynı sayıda fitness evaluation harcamıştır. Hedef, bilinen en iyi SSE'nin %1 yakınıdır (ekranda 100 bal). Hedefe **daha az FE ile** ulaşan kazanır. FE sınırı (varsayılan 6.000) yalnızca süre sınırıdır; iki taraf da ulaşamazsa düşük SSE ile bitiren önde sayılır.
+
+Eski sürümde iki taraf da 6.000 FE sonunda 100 bala ulaştığı için hep berabere kalıyordu; hangisinin daha hızlı ulaştığı hesaba katılmıyordu. Şimdi sonuç doğrudan bu hıza bağlı. 40 tohumla ölçülen, hedefe ulaşmak için gereken FE (medyan):
+
+| Çayır | ABC | k-means, tuzak başlangıcı + yeniden başlatma | k-means, rastgele tek başlangıç |
+| --- | --- | --- | --- |
+| Üç Tarla | 788 | 9 | 2 (40 denemenin 31'inde ulaşıyor) |
+| Dört Köşe | 1.173 | 6 | 3 (40 denemenin 25'inde ulaşıyor) |
+| Büyük ve Küçükler | 773 | 4 | 2 (40 denemenin 22'sinde ulaşıyor) |
+
+Bu yüzden:
+
+- **Tuzak başlangıcı, yeniden başlatma kapalı:** k-means bir local minimum'da takılır ve hedefe hiç ulaşamaz; arılar kazanır.
+- **Rastgele başlangıç:** k-means çoğu zaman birkaç FE'de bitirip kazanır, bazen takılır ve kaybeder. k-means hızlıdır ama sonucu başlangıca bağlıdır.
+- **Yeniden başlatma açık (multi-start, k-means++):** k-means takılınca baştan başlar ve bu kolay verilerde ABC'den çok daha az FE ile hedefe ulaşır.
+
+Yani ilk yarışta arıların kazanması ABC'nin daha iyi bir algoritma olmasından değil, k-means'in kötü başlangıcından gelir. Mernik vd. (2015)'in uyardığı gibi algoritmalar FE sayılarak karşılaştırılmalıdır.
 
 ## Oyunda ne neyi temsil ediyor
 
 | Oyunda | Kümelemede ve ABC'de |
 | --- | --- |
 | Çiçek | Veri noktası |
-| Kovan | Küme merkezi |
+| Kovan (altıgen) | Küme merkezi |
 | Toplam karesel uçuş yolu | SSE, amaç fonksiyonu (Karaboga ve Ozturk 2011, Eq. 1) |
 | Bal | 100 × √(bilinen en iyi SSE / SSE) |
 | Çayırdaki küçük altıgenler | Food source: K merkezlik bir aday çözüm |
@@ -29,25 +49,26 @@ Okuma bilmeyen çocuklar için: üst çubuktaki konuşma balonu düğmesi, taray
 | Onlooker bee (mavi halkalı) | Kaynakları fitness'a göre roulette wheel ile seçer (Eq. 4 ve 5) |
 | Scout bee (kırmızı izli) | limit kez iyileşmeyen kaynağı bırakır, rastgele yenisini kurar (Eq. 7); cycle başına en fazla 1 |
 | Dans pisti | Onlooker bee'lerin dansları izlediği kovan |
-| Robot | k-means (Lloyd algoritması) |
+| Robot (çelik kovanlar) | k-means (Lloyd algoritması) |
 
 ## Sunumda kullanmak: Bilim masası
 
 Sağ üstteki **Bilim** düğmesi ABC'nin içini açar:
 
 - Faz göstergesi (initialization, employed, onlooker, scout), cycle ve FE sayacı
-- Food source petekleri: bal seviyesi fitness'ı, dış halka trial / limit oranını gösterir; peteğe dokununca o plan çayırda parlar
+- Food source petekleri: dolgu fitness'ı, dış halka trial / limit oranını gösterir; peteğe dokununca o plan çayırda öne çıkar
 - Onlooker olasılıkları için roulette wheel
-- Yakınsama grafiği: en iyi SSE – FE (yarışta k-means de çizilir)
+- Yakınsama grafiği: en iyi SSE – FE, hedef çizgisi ve iki tarafın hedefe ulaştığı noktalar
 - Her fitness evaluation'ın Türkçe açıklaması (hangi arı, hangi kaynak, hangi koordinat, φ, SSE değişimi, kabul ya da ret)
 - Hız: Adım, Yavaş, Orta, Hızlı, Oto. **Bir adım** ile FE'ler tek tek ilerler
-- Parametreler: SN, limit, FE bütçesi ve yarış için "k-means'e de aynı FE bütçesi (multi-start)"
+- Parametreler: SN, limit, en fazla FE ve k-means için yeniden başlatma
 
 Doğrudan bağlantılar:
 
 - Tuzak yarışı, Bilim masası açık: https://ahmedberatai.github.io/abc-algorithm/?yaris=2&bilim
-- Üç Tarla seviyesi: https://ahmedberatai.github.io/abc-algorithm/?seviye=2
-- Kendi çayırın: https://ahmedberatai.github.io/abc-algorithm/?serbest
+- Aynı yarış, yeniden başlatma açık: https://ahmedberatai.github.io/abc-algorithm/?yaris=2&adil&bilim
+- Üç Tarla: https://ahmedberatai.github.io/abc-algorithm/?seviye=2
+- Kendi verin: https://ahmedberatai.github.io/abc-algorithm/?serbest
 
 Klavye: Boşluk ya da Enter başlatır, S ya da → bir adım ilerletir, B Bilim masasını açıp kapatır, Esc pencereyi kapatır.
 
@@ -55,31 +76,21 @@ Klavye: Boşluk ya da Enter başlatır, S ya da → bir adım ilerletir, B Bilim
 
 - **Üç Tarla** seviyesi sunumdaki veriyi kullanır: numpy `default_rng(42)`, merkezler (0, 0), (10, 0), (10, 6), σ = 0,8, 3 × 100 nokta.
 - k-means'in kötü başlangıcı (−3, 0), (3, 0), (6, 3): 6 adımda durur, SSE 2122,5 (son kontrol geçişiyle 7 FE).
-- ABC (SN = 10, limit = 60, 6.000 FE): SSE 362,6, yani bilinen en iyi değer.
-- Yarışta **Adil yarış (aynı FE)** seçilirse k-means de aynı FE bütçesiyle multi-start (k-means++) yapar. Mernik vd. (2015)'in vurguladığı gibi algoritmalar eşit FE ile karşılaştırılmalıdır. Bu çayırlarda sonuç şöyle (30 tohum):
-
-| FE bütçesi | Üç Tarla: ABC bal | Üç Tarla: k-means multi-start bal | Sonuç |
-| --- | --- | --- | --- |
-| 200 | 72,4 | 100 | 30 / 30 k-means |
-| 400 | 90,1 | 100 | 30 / 30 k-means |
-| 1.000 | 99,7 | 100 | 26 k-means, 4 berabere |
-| 3.000 ve 6.000 | 100 | 100 | 30 / 30 berabere |
-
-Yani ilk yarışta arıların kazanması ABC'nin daha iyi olmasından değil, k-means'in kötü başlangıcından geliyor. Eşit bütçede k-means++ multi-start bu kolay çayırlarda en az ABC kadar iyi; küçük bütçede daha iyi. FE bütçesi Bilim masasından 200'e kadar indirilebilir.
+- ABC (SN = 10, limit = 60): SSE 362,6, yani bilinen en iyi değer.
 
 ## FE sayımı
 
-`ABC.step()` her çağrıda tam olarak bir fitness evaluation yapar. Initialization SN FE harcar; her cycle'da SN employed, SN onlooker ve en fazla 1 scout FE'si vardır, yani toplam FE ≤ SN + (2·SN + 1)·MCN. Bütçe doğrudan FE ile verilir ve bütçe dolduğu anda durulur (Mernik vd. 2015, Algoritma 1). k-means'te her atama geçişi 1 FE sayılır.
+`ABC.step()` her çağrıda tam olarak bir fitness evaluation yapar. Initialization SN FE harcar; her cycle'da SN employed, SN onlooker ve en fazla 1 scout FE'si vardır, yani toplam FE ≤ SN + (2·SN + 1)·MCN (Mernik vd. 2015, Algoritma 1). k-means'te her atama geçişi ve her k-means++ başlangıcı 1 FE sayılır.
 
 ## Dosyalar
 
 | Dosya | İçerik |
 | --- | --- |
-| `index.html`, `css/style.css` | Arayüz |
+| `index.html`, `css/style.css` | Arayüz (Newsreader, Libre Franklin, JetBrains Mono) |
 | `js/engine.js` | SSE, ABC, k-means, k-means++, multi-start (tarayıcıda ve Node'da çalışır) |
 | `js/levels.js`, `js/data.js` | Çayırlar; sunumdaki veri ve Iris (petal length, petal width) |
 | `js/render.js` | Canvas çizimi: çiçekler, kovanlar, arılar, polen, bölgeler |
-| `js/app.js` | Oyun akışı, yarış, Bilim masası |
+| `js/app.js` | Akış, ortak FE saati, yarış kuralı, Bilim masası |
 | `js/audio.js` | WebAudio ile sentezlenen sesler ve isteğe bağlı sesli anlatım |
 | `tests/engine.test.js` | Motor testleri |
 
@@ -95,6 +106,8 @@ ve http://localhost:8000 adresini aç. Testler için:
 node tests/engine.test.js
 ```
 
+JS ya da CSS dosyalarını değiştirirsen `index.html` içindeki `?v=2` değerini artır; yoksa tarayıcılar eski dosyayı kullanabilir.
+
 ## Kaynaklar
 
 - D. Karaboga, C. Ozturk (2011). A novel clustering approach: Artificial Bee Colony (ABC) algorithm. *Applied Soft Computing* 11, 652–657.
@@ -104,4 +117,4 @@ node tests/engine.test.js
 
 ---
 
-**English summary.** *Arı Kolonisi* ("Bee Colony") is a browser game that teaches the Artificial Bee Colony algorithm through clustering. Flowers are data points, hives are cluster centres, and honey is a score derived from the SSE objective. Children drag hives and compare their result with the colony; a robot running k-means races the bees and gets stuck in a local minimum from a bad start. The science panel shows the ABC phases, a fitness-evaluation counter, food sources, the onlooker roulette wheel and a convergence plot. Every fitness evaluation is counted as in Mernik et al. (2015).
+**English summary.** *Arı Kolonisi* ("Bee Colony") is a browser app that teaches the Artificial Bee Colony algorithm through clustering. Flowers are data points, hives are cluster centres, and honey is a score derived from the SSE objective. Players place hives and compare their result with the colony. In the race, ABC and k-means advance on a shared fitness-evaluation clock and the first to reach the target (within 1% of the best known SSE) wins, so the comparison measures speed in FE rather than the final value after a fixed budget. The science panel shows the ABC phases, an FE counter, food sources, the onlooker roulette wheel and a convergence plot with the target line.

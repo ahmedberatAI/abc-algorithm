@@ -3,61 +3,54 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Arı Kolonisi · ABC ile kümeleme oyunu</title>
-<meta name="description" content="Artificial Bee Colony (ABC) algoritmasını arıların polen aramasıyla gösteren kümeleme oyunu. Kovanları yerleştir, arıları çağır, robotla (k-means) yarış.">
-<meta name="theme-color" content="#FFB800">
+<title>Arı Kolonisi · ABC ile kümeleme</title>
+<meta name="description" content="Artificial Bee Colony (ABC) algoritmasını arıların polen aramasıyla gösteren kümeleme oyunu. Kovanları yerleştir, arıları çağır, k-means ile yarıştır.">
+<meta name="theme-color" content="#FEFEFB">
 <meta property="og:type" content="website">
-<meta property="og:title" content="Arı Kolonisi · ABC ile kümeleme oyunu">
-<meta property="og:description" content="Kovanları yerleştir, arıları çağır, robotla yarış. Artificial Bee Colony algoritması tarayıcıda canlı çalışıyor.">
+<meta property="og:title" content="Arı Kolonisi · ABC ile kümeleme">
+<meta property="og:description" content="Kovanları yerleştir, arıları çağır, k-means ile yarıştır. Artificial Bee Colony algoritması tarayıcıda canlı çalışıyor.">
 <meta property="og:image" content="https://ahmedberatai.github.io/abc-algorithm/og.jpg">
 <meta property="og:url" content="https://ahmedberatai.github.io/abc-algorithm/">
 <meta name="twitter:card" content="summary_large_image">
-<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="icon" href="favicon.svg?v=2" type="image/svg+xml">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Nunito:wght@500;700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="css/style.css?v=1">
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;600&family=Libre+Franklin:wght@400;500;600;700&family=Newsreader:ital,opsz,wght@0,6..72,500;0,6..72,600;1,6..72,400&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/style.css?v=2">
 </head>
 <body class="mode-home">
 
 <svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false">
-  <defs>
-    <radialGradient id="vzB" cx="40%" cy="32%" r="75%"><stop offset="0" stop-color="#FFEE8A"/><stop offset=".55" stop-color="#FFC21A"/><stop offset="1" stop-color="#EE9200"/></radialGradient>
-    <clipPath id="vzClip"><ellipse cx="80" cy="90" rx="52" ry="47"/></clipPath>
-    <linearGradient id="honeyG" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FFD24A"/><stop offset=".5" stop-color="#FFAE00"/><stop offset="1" stop-color="#E07B00"/></linearGradient>
-    <linearGradient id="dripG" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FFC530"/><stop offset="1" stop-color="#F59A00"/></linearGradient>
-  </defs>
-  <symbol id="i-home" viewBox="0 0 24 24"><path d="M3.5 11.2 12 4l8.5 7.2" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/><path d="M6 10v9.2c0 .5.4.8.8.8H10v-5h4v5h3.2c.4 0 .8-.3.8-.8V10" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linejoin="round"/></symbol>
-  <symbol id="i-sound" viewBox="0 0 24 24"><path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z" fill="currentColor"/><path d="M15.5 8.5a5 5 0 0 1 0 7M18 6a8.5 8.5 0 0 1 0 12" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></symbol>
-  <symbol id="i-mute" viewBox="0 0 24 24"><path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z" fill="currentColor"/><path d="m16 9.5 5 5m0-5-5 5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></symbol>
-  <symbol id="i-voice" viewBox="0 0 24 24"><path d="M5 5.5h14a2 2 0 0 1 2 2v7.5a2 2 0 0 1-2 2h-8l-4.5 3.5V17H5a2 2 0 0 1-2-2V7.5a2 2 0 0 1 2-2z" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round"/><path d="M8 11.3h.01M12 11.3h.01M16 11.3h.01" stroke="currentColor" stroke-width="3" stroke-linecap="round"/></symbol>
-  <symbol id="i-lab" viewBox="0 0 24 24"><path d="M9.5 3.5h5M10.5 3.5v6L5 18.6c-.7 1.2.2 2.4 1.5 2.4h11c1.3 0 2.2-1.2 1.5-2.4l-5.5-9.1v-6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"/><path d="M7.4 15h9.2l1.6 2.8c.4.6-.1 1.2-.8 1.2H6.6c-.7 0-1.2-.6-.8-1.2z" fill="currentColor"/></symbol>
-  <symbol id="i-help" viewBox="0 0 24 24"><path d="M9 9.2a3 3 0 1 1 4.4 2.7c-.9.5-1.4 1.1-1.4 2.1v.6" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/><circle cx="12" cy="18.6" r="1.6" fill="currentColor"/></symbol>
-  <symbol id="i-play" viewBox="0 0 24 24"><path d="M7 4.8v14.4c0 .8.9 1.3 1.6.9l11.2-7.2c.6-.4.6-1.3 0-1.7L8.6 3.9C7.9 3.5 7 4 7 4.8z" fill="currentColor"/></symbol>
-  <symbol id="i-next" viewBox="0 0 24 24"><path d="M5 12h13M13 6l6 6-6 6" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/></symbol>
-  <symbol id="i-replay" viewBox="0 0 24 24"><path d="M4.5 12a7.5 7.5 0 1 0 2.3-5.4" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/><path d="M4.2 3.8v4.6h4.6" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></symbol>
-  <symbol id="i-step" viewBox="0 0 24 24"><path d="M5 5.5v13l9-6.5z" fill="currentColor"/><path d="M17.5 5.5v13" stroke="currentColor" stroke-width="2.8" stroke-linecap="round"/></symbol>
-  <symbol id="i-dice" viewBox="0 0 24 24"><rect x="3.5" y="3.5" width="17" height="17" rx="4" fill="none" stroke="currentColor" stroke-width="2.2"/><circle cx="8.3" cy="8.3" r="1.6" fill="currentColor"/><circle cx="15.7" cy="15.7" r="1.6" fill="currentColor"/><circle cx="12" cy="12" r="1.6" fill="currentColor"/><circle cx="15.7" cy="8.3" r="1.6" fill="currentColor"/><circle cx="8.3" cy="15.7" r="1.6" fill="currentColor"/></symbol>
-  <symbol id="i-trap" viewBox="0 0 24 24"><path d="M12 3.5 21 19H3z" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linejoin="round"/><path d="M12 9.5v4.5" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/><circle cx="12" cy="16.6" r="1.4" fill="currentColor"/></symbol>
-  <symbol id="i-broom" viewBox="0 0 24 24"><path d="M14.5 3.5 10 12M7 12.5h7.5l2 7.5H5z" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linejoin="round" stroke-linecap="round"/><path d="M8.5 16v4M12.5 16v4" stroke="currentColor" stroke-width="1.8"/></symbol>
-  <symbol id="i-check" viewBox="0 0 24 24"><path d="m4.5 12.5 5 5 10-11" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></symbol>
-  <symbol id="i-flag" viewBox="0 0 24 24"><path d="M5.5 21V3.8" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/><path d="M5.5 4.2h12.6l-2.6 4.4 2.6 4.4H5.5z" fill="currentColor"/></symbol>
-  <symbol id="i-scale" viewBox="0 0 24 24"><path d="M12 4v16M6 20h12M4.5 7.5h15" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/><path d="m4.5 7.5-2.5 6a3 3 0 0 0 5 0zm15 0-2.5 6a3 3 0 0 0 5 0z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></symbol>
-  <symbol id="i-close" viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18" stroke="currentColor" stroke-width="2.8" stroke-linecap="round"/></symbol>
-  <symbol id="i-star" viewBox="0 0 24 24"><path d="m12 2.8 2.7 5.8 6.3.7-4.7 4.3 1.3 6.3L12 16.7 6.4 19.9l1.3-6.3L3 9.3l6.3-.7z" stroke-linejoin="round"/></symbol>
-  <symbol id="i-robot" viewBox="0 0 24 24"><path d="M12 2.5v3" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><circle cx="12" cy="2.6" r="1.6" fill="#FF5A5A"/><rect x="4" y="6" width="16" height="13" rx="4.5" fill="currentColor"/><circle cx="9" cy="12" r="2.2" fill="#fff"/><circle cx="15" cy="12" r="2.2" fill="#fff"/><path d="M9 16h6" stroke="#fff" stroke-width="1.8" stroke-linecap="round"/><path d="M2 11v4M22 11v4" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></symbol>
-  <symbol id="i-bee" viewBox="0 0 24 24"><ellipse cx="8.5" cy="6.5" rx="4.2" ry="3" transform="rotate(-25 8.5 6.5)" fill="#E9F7FF" stroke="#7DA3B8" stroke-width="1.2"/><ellipse cx="15.5" cy="6.5" rx="4.2" ry="3" transform="rotate(25 15.5 6.5)" fill="#E9F7FF" stroke="#7DA3B8" stroke-width="1.2"/><ellipse cx="12" cy="14" rx="7.6" ry="6.6" fill="#FFC21A" stroke="#3A2410" stroke-width="1.6"/><path d="M7.4 10.8c-.8 2.2-.8 4.4 0 6.6M11.2 9.2c-.9 3-.9 6.4 0 9.4" fill="none" stroke="#3A2410" stroke-width="2.2"/><circle cx="15.6" cy="13.2" r="1.3" fill="#3A2410"/></symbol>
-  <symbol id="i-hive" viewBox="0 0 24 24"><path d="M3.5 19.5C3 12 6.2 4.5 12 4.5S21 12 20.5 19.5z" fill="#F4B73F" stroke="#7A4300" stroke-width="1.6" stroke-linejoin="round"/><path d="M5 15.5h14M5.6 11.8h12.8M7.6 8.2h8.8" stroke="#A35F00" stroke-width="1.4" stroke-linecap="round"/><path d="M10 19.5v-2.2a2 2 0 0 1 4 0v2.2z" fill="#5A3200"/></symbol>
-  <symbol id="i-flower" viewBox="0 0 24 24"><g fill="#FF6F9E" stroke="#C93F6E" stroke-width=".8"><ellipse cx="12" cy="6.2" rx="3" ry="4.2"/><ellipse cx="17.6" cy="10.3" rx="3" ry="4.2" transform="rotate(72 17.6 10.3)"/><ellipse cx="15.4" cy="16.9" rx="3" ry="4.2" transform="rotate(144 15.4 16.9)"/><ellipse cx="8.6" cy="16.9" rx="3" ry="4.2" transform="rotate(216 8.6 16.9)"/><ellipse cx="6.4" cy="10.3" rx="3" ry="4.2" transform="rotate(288 6.4 10.3)"/></g><circle cx="12" cy="12" r="3" fill="#FFC21A" stroke="#C98500" stroke-width=".8"/></symbol>
-  <symbol id="i-pencil" viewBox="0 0 24 24"><path d="M4 20l1-4.5L16 4.5a2.1 2.1 0 0 1 3 0l.5.5a2.1 2.1 0 0 1 0 3L8.5 19z" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round"/><path d="m14 7 3 3" stroke="currentColor" stroke-width="2.2"/></symbol>
+  <symbol id="i-home" viewBox="0 0 24 24"><path d="M4 11 12 4.5l8 6.5M6.5 9.5V19h11V9.5M10 19v-5h4v5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="i-sound" viewBox="0 0 24 24"><path d="M4.5 9.5h3l4.5-4v13l-4.5-4h-3z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><path d="M15.5 9a4.2 4.2 0 0 1 0 6M18 6.5a7.8 7.8 0 0 1 0 11" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></symbol>
+  <symbol id="i-mute" viewBox="0 0 24 24"><path d="M4.5 9.5h3l4.5-4v13l-4.5-4h-3z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><path d="m16 9.5 5 5m0-5-5 5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></symbol>
+  <symbol id="i-voice" viewBox="0 0 24 24"><path d="M5 5.5h14a1.5 1.5 0 0 1 1.5 1.5v8a1.5 1.5 0 0 1-1.5 1.5h-8L7 19.5v-3H5A1.5 1.5 0 0 1 3.5 15V7A1.5 1.5 0 0 1 5 5.5z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><path d="M8 11h.01M12 11h.01M16 11h.01" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/></symbol>
+  <symbol id="i-lab" viewBox="0 0 24 24"><path d="M9.5 3.5h5M10.5 3.5v6L5.2 18.4c-.7 1.2.2 2.6 1.5 2.6h10.6c1.3 0 2.2-1.4 1.5-2.6l-5.3-8.9v-6M7.6 14.5h8.8" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"/></symbol>
+  <symbol id="i-help" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M9.6 9.6a2.5 2.5 0 1 1 3.6 2.2c-.8.4-1.2 1-1.2 1.8v.4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/><circle cx="12" cy="16.8" r="1.1" fill="currentColor"/></symbol>
+  <symbol id="i-play" viewBox="0 0 24 24"><path d="M8 5.5v13l10-6.5z" fill="currentColor" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/></symbol>
+  <symbol id="i-next" viewBox="0 0 24 24"><path d="M5 12h13M13 6.5l5.5 5.5-5.5 5.5" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="i-replay" viewBox="0 0 24 24"><path d="M5 12a7 7 0 1 0 2.1-5" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/><path d="M4.7 3.8v4.1h4.1" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="i-step" viewBox="0 0 24 24"><path d="M6 6v12l8.5-6z" fill="currentColor"/><path d="M17.5 6v12" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/></symbol>
+  <symbol id="i-dice" viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="3.5" fill="none" stroke="currentColor" stroke-width="1.8"/><circle cx="8.6" cy="8.6" r="1.3" fill="currentColor"/><circle cx="15.4" cy="15.4" r="1.3" fill="currentColor"/><circle cx="12" cy="12" r="1.3" fill="currentColor"/><circle cx="15.4" cy="8.6" r="1.3" fill="currentColor"/><circle cx="8.6" cy="15.4" r="1.3" fill="currentColor"/></symbol>
+  <symbol id="i-trap" viewBox="0 0 24 24"><path d="M12 4 20.5 19h-17z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><path d="M12 10v4" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/><circle cx="12" cy="16.6" r="1.1" fill="currentColor"/></symbol>
+  <symbol id="i-broom" viewBox="0 0 24 24"><path d="M5 7h14M9.5 7V5h5v2M7 7l1 12.5h8L17 7M10.5 10.5v6M13.5 10.5v6" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="i-check" viewBox="0 0 24 24"><path d="m5 12.5 4.5 4.5L19 7.5" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="i-flag" viewBox="0 0 24 24"><path d="M6 20.5V4" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/><path d="M6 4.5h11l-2.4 4 2.4 4H6" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></symbol>
+  <symbol id="i-close" viewBox="0 0 24 24"><path d="m6.5 6.5 11 11m0-11-11 11" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/></symbol>
+  <symbol id="i-robot" viewBox="0 0 24 24"><path d="M12 3.5v3" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/><circle cx="12" cy="3" r="1.2" fill="currentColor"/><rect x="5" y="6.5" width="14" height="12" rx="3.5" fill="none" stroke="currentColor" stroke-width="1.8"/><circle cx="9.4" cy="12" r="1.5" fill="currentColor"/><circle cx="14.6" cy="12" r="1.5" fill="currentColor"/><path d="M9.5 15.6h5M2.8 11v3.5M21.2 11v3.5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></symbol>
+  <symbol id="i-bee" viewBox="0 0 24 24"><path d="M10.2 8.6c-2.7-3.6-6.3-3.2-6.3-1.1 0 1.9 2.8 3.1 5.4 3M13.8 8.6c2.7-3.6 6.3-3.2 6.3-1.1 0 1.9-2.8 3.1-5.4 3" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/><ellipse cx="12" cy="14.3" rx="4.6" ry="6" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M7.7 12.6h8.6M7.6 15.8h8.8" stroke="currentColor" stroke-width="1.6"/><path d="M12 20.3v1.6" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></symbol>
+  <symbol id="i-hive" viewBox="0 0 24 24"><path d="M12 2.8 20 7.4v9.2L12 21.2l-8-4.6V7.4z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><path d="M12 7.6l3.3 1.9v3.8L12 15.2l-3.3-1.9V9.5z" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/></symbol>
+  <symbol id="i-flower" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.6"><ellipse cx="12" cy="6.4" rx="2.6" ry="3.6"/><ellipse cx="17.3" cy="10.3" rx="2.6" ry="3.6" transform="rotate(72 17.3 10.3)"/><ellipse cx="15.3" cy="16.5" rx="2.6" ry="3.6" transform="rotate(144 15.3 16.5)"/><ellipse cx="8.7" cy="16.5" rx="2.6" ry="3.6" transform="rotate(216 8.7 16.5)"/><ellipse cx="6.7" cy="10.3" rx="2.6" ry="3.6" transform="rotate(288 6.7 10.3)"/></g><circle cx="12" cy="12" r="2.2" fill="currentColor"/></symbol>
+  <symbol id="i-gauge" viewBox="0 0 24 24"><path d="M4 18a8 8 0 1 1 16 0" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/><path d="m12 18 4-6" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/><circle cx="12" cy="18" r="1.4" fill="currentColor"/></symbol>
+  <symbol id="i-pencil" viewBox="0 0 24 24"><path d="M4.5 19.5l1-4.2L16 4.8a1.9 1.9 0 0 1 2.7 0l.5.5a1.9 1.9 0 0 1 0 2.7L8.7 18.5z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><path d="m14 6.8 3.2 3.2" stroke="currentColor" stroke-width="1.8"/></symbol>
 </svg>
 
 <canvas id="meadow" aria-label="Çayır: çiçekler veri noktaları, kovanlar küme merkezleri"></canvas>
-<div id="hand" class="hand" aria-hidden="true"><svg viewBox="0 0 64 64"><path d="M24 30V12a5 5 0 0 1 10 0v14l2-1a5 5 0 0 1 6 3l1-.5a5 5 0 0 1 6 3.5l.6-.2A5 5 0 0 1 56 35v10c0 9-6 15-15 15h-5c-5 0-8-2-11-6L13 41a5 5 0 0 1 7-7z" fill="#fff" stroke="#3A2410" stroke-width="3" stroke-linejoin="round"/></svg></div>
+<div id="hand" class="hand" aria-hidden="true"><svg viewBox="0 0 64 64"><path d="M24 30V12a5 5 0 0 1 10 0v14l2-1a5 5 0 0 1 6 3l1-.5a5 5 0 0 1 6 3.5l.6-.2A5 5 0 0 1 56 35v10c0 9-6 15-15 15h-5c-5 0-8-2-11-6L13 41a5 5 0 0 1 7-7z" fill="#FEFEFB" stroke="#121212" stroke-width="2.6" stroke-linejoin="round"/></svg></div>
 
 <header id="topbar" class="topbar">
   <button class="ibtn" id="bHome" type="button" aria-label="Ana sayfa" title="Ana sayfa"><svg><use href="#i-home"/></svg></button>
-  <button class="chip" id="bLevel" type="button" aria-label="Çayır seç" title="Çayır seç"><span class="lvnum" id="lvNum">1</span><span class="lvname" id="lvName">İlk Kovanlar</span><span class="stars sm" id="lvStars"></span></button>
+  <button class="chip" id="bLevel" type="button" aria-label="Çayır seç" title="Çayır seç"><span class="lvnum" id="lvNum">01</span><span class="lvname" id="lvName">İlk Kovanlar</span><span id="lvStars"></span></button>
   <div class="grow"></div>
   <button class="ibtn" id="bHelp" type="button" aria-label="Nasıl oynanır?" title="Nasıl oynanır?"><svg><use href="#i-help"/></svg></button>
   <button class="ibtn" id="bVoice" type="button" aria-label="Sesli anlatım" title="Sesli anlatım" aria-pressed="false"><svg><use href="#i-voice"/></svg></button>
@@ -66,49 +59,57 @@
 </header>
 
 <main id="home" class="screen home">
-  <div class="title-card glass">
-    <svg class="drips" viewBox="0 0 600 60" preserveAspectRatio="none" aria-hidden="true"><path d="M0 0h600v14c-10 0-14 6-16 14-2 9-4 16-10 16s-8-8-9-16c-2-9-7-14-16-14-14 0-16 10-30 10-10 0-12-10-24-10-9 0-12 5-14 14-2 12-5 26-13 26s-10-14-12-26c-2-9-5-14-14-14-16 0-18 9-34 9-15 0-17-9-32-9-10 0-13 6-15 15-2 10-5 19-11 19s-9-9-10-19c-1-9-6-15-15-15-13 0-15 8-28 8-12 0-14-8-26-8-9 0-12 5-14 13-2 11-4 21-11 21-8 0-9-10-11-21-2-8-6-13-15-13-15 0-17 10-33 10-14 0-16-10-30-10-9 0-13 6-15 14-2 7-4 12-9 12s-7-5-9-12c-2-8-6-14-15-14z" fill="url(#dripG)"/></svg>
-  <div class="vz-slot vz-hero"></div>
-    <h1 class="title">Arı Kolonisi</h1>
-    <p class="tagline">Arılar en iyi kovan yerlerini nasıl bulur?</p>
-    <button class="btn btn-xl btn-honey attn" id="bPlay" type="button"><svg><use href="#i-play"/></svg>Oyna</button>
-    <div class="row wrap center">
-      <button class="btn btn-cream" id="bRace" type="button"><svg><use href="#i-robot"/></svg>Robotla yarış</button>
-      <button class="btn btn-cream" id="bFree" type="button"><svg><use href="#i-pencil"/></svg>Kendi çayırın</button>
+  <div class="title-card panel">
+    <div class="brand">
+      <svg class="logo" viewBox="0 0 48 48" aria-hidden="true"><path d="M24 3 42 13.5v21L24 45 6 34.5v-21z" fill="#FFD25E" stroke="#121212" stroke-width="2" stroke-linejoin="round"/><path d="M21.3 19.6c-2.6-3.4-6-3-6-1 0 1.8 2.6 2.9 5.1 2.8M26.7 19.6c2.6-3.4 6-3 6-1 0 1.8-2.6 2.9-5.1 2.8" fill="none" stroke="#121212" stroke-width="1.7" stroke-linecap="round"/><ellipse cx="24" cy="26.5" rx="4.4" ry="5.9" fill="none" stroke="#121212" stroke-width="1.9"/><path d="M19.9 24.9h8.2M19.8 28h8.4" stroke="#121212" stroke-width="1.7"/></svg>
+      <p class="kicker"><span lang="en">Artificial Bee Colony</span> · kümeleme</p>
     </div>
-    <button class="link" id="bHow" type="button">Nasıl çalışır?</button>
-    <p class="credit">Artificial Bee Colony (ABC) ile kümeleme · Karaboga ve Ozturk (2011) · Mernik vd. (2015)</p>
+    <h1 class="title">Arı <span class="hl">Kolonisi</span></h1>
+    <p class="lede">Arılar polen taşıyacakları en iyi kovan yerlerini nasıl bulur? Kovanları önce sen yerleştir, sonra koloniyle ve k-means ile karşılaştır.</p>
+    <div class="row wrap">
+      <button class="btn btn-primary btn-xl" id="bPlay" type="button"><svg><use href="#i-play"/></svg>Başla</button>
+      <button class="btn btn-lg" id="bRace" type="button"><svg><use href="#i-robot"/></svg>k-means ile yarış</button>
+      <button class="btn btn-lg" id="bFree" type="button"><svg><use href="#i-pencil"/></svg>Kendi verin</button>
+    </div>
+    <div class="home-foot">
+      <button class="link" id="bHow" type="button">Nasıl çalışır?</button>
+      <p class="credit">Karaboga ve Ozturk (2011) · Mernik vd. (2015)</p>
+    </div>
   </div>
 </main>
 
 <section id="levels" class="screen levels" aria-label="Çayırlar">
-  <div class="levels-card glass">
-    <button class="ibtn close" id="bLevelsClose" type="button" aria-label="Kapat"><svg><use href="#i-close"/></svg></button>
-    <h2>Bir çayır seç</h2>
-    <div class="hexgrid" id="levelGrid"></div>
+  <div class="levels-card panel">
+    <div class="levels-head">
+      <div><p class="kicker">Veri kümeleri</p><h2>Bir çayır seç</h2></div>
+      <button class="ibtn" id="bLevelsClose" type="button" aria-label="Kapat"><svg><use href="#i-close"/></svg></button>
+    </div>
+    <div class="lvgrid" id="levelGrid"></div>
   </div>
 </section>
 
 <section id="hud" class="hud" aria-live="polite">
-  <div class="coach glass" id="coach"><div class="vz-slot vz-coach"></div><p id="coachText"></p></div>
-  <div class="jarbox" id="jarMain"></div>
+  <div class="coach panel" id="coach"><svg class="coach-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.8 20 7.4v9.2L12 21.2l-8-4.6V7.4z" fill="#FFD25E" stroke="#121212" stroke-width="1.6" stroke-linejoin="round"/></svg><p id="coachText"></p></div>
+  <div class="meter panel" id="meterMain"></div>
   <div class="actions" id="actions"></div>
-  <div class="rtag glass" id="tagRobot" hidden>
+  <div class="rtag panel" id="tagRobot" hidden>
     <svg class="rt-ico"><use href="#i-robot"/></svg>
     <div class="rt-txt"><b>Robot</b><small>k-means</small></div>
     <div class="rt-num"><small>FE</small><b data-k="fe">0</b></div>
     <div class="rt-bar"><i data-k="bar"></i><span data-k="honey">0</span></div>
+    <div class="rt-state" data-k="state"></div>
   </div>
-  <div class="rtag glass" id="tagBees" hidden>
+  <div class="rtag panel" id="tagBees" hidden>
     <svg class="rt-ico"><use href="#i-bee"/></svg>
     <div class="rt-txt"><b>Arılar</b><small>ABC</small></div>
     <div class="rt-num"><small>FE</small><b data-k="fe">0</b></div>
     <div class="rt-bar"><i data-k="bar"></i><span data-k="honey">0</span></div>
+    <div class="rt-state" data-k="state"></div>
   </div>
-  <div class="vs" id="vsBadge" hidden>VS</div>
+  <div class="vs" id="vsBadge" hidden>vs</div>
 </section>
 
-<aside id="lab" class="lab glass" aria-label="Bilim masası">
+<aside id="lab" class="lab panel" aria-label="Bilim masası">
   <div class="lab-head">
     <svg><use href="#i-lab"/></svg><h3>Bilim masası</h3>
     <button class="ibtn sm" id="bLabClose" type="button" aria-label="Kapat"><svg><use href="#i-close"/></svg></button>
@@ -129,11 +130,11 @@
       <div class="seg" id="speedSeg" role="group" aria-label="Hız">
         <button type="button" data-sp="step">Adım</button><button type="button" data-sp="slow">Yavaş</button><button type="button" data-sp="mid">Orta</button><button type="button" data-sp="fast">Hızlı</button><button type="button" data-sp="auto">Oto</button>
       </div>
-      <button class="btn btn-sm btn-cream" id="bStep" type="button"><svg><use href="#i-step"/></svg>Bir adım</button>
+      <button class="btn btn-sm" id="bStep" type="button"><svg><use href="#i-step"/></svg>Bir adım</button>
     </div>
     <h4>Food source'lar <span class="muted">(SN = <span id="snLbl">10</span>)</span></h4>
     <canvas id="cvComb" class="cv" width="360" height="150"></canvas>
-    <p class="cap">Her petek bir food source, yani K kovanlık bir plan. Bal seviyesi fitness'ı, dış halka trial / limit oranını gösterir. Peteğe dokununca plan çayırda parlar.</p>
+    <p class="cap">Her petek bir food source, yani K kovanlık bir plan. Dolgu fitness'ı, dış halka trial / limit oranını gösterir. Peteğe dokununca plan çayırda öne çıkar.</p>
     <div class="two">
       <div class="wheelbox">
         <h4>Onlooker seçimi</h4>
@@ -142,45 +143,45 @@
       </div>
       <ul class="legend">
         <li><i class="lg-emp"></i><span><b>Employed bee</b> kendi planındaki bir kovanı biraz kaydırır</span></li>
-        <li><i class="lg-onl"></i><span><b>Onlooker bee</b> dansı izler, iyi planları daha sık seçer</span></li>
+        <li><i class="lg-onl"></i><span><b>Onlooker bee</b> iyi planları daha sık seçer</span></li>
         <li><i class="lg-sct"></i><span><b>Scout bee</b> limit kez iyileşmeyen planı bırakır, yenisini arar</span></li>
         <li><i class="lg-plan"></i><span><b>Taslak kovanlar</b> food source'ların merkezleri</span></li>
       </ul>
     </div>
     <h4>Yakınsama</h4>
     <canvas id="cvChart" class="cv" width="360" height="170"></canvas>
-    <p class="cap">En iyi SSE, harcanan FE'ye göre (iki eksen logaritmik). Kesikli çizgi: bilinen en iyi değer.</p>
+    <p class="cap">En iyi SSE, harcanan FE'ye göre (iki eksen logaritmik). Kesikli çizgi hedef: bilinen en iyi SSE'nin %1 yakını. Noktalar hedefe ulaşılan FE'yi gösterir.</p>
     <details class="params" open>
       <summary>Parametreler</summary>
       <label><span>SN (food source sayısı)</span><output id="oSN">10</output><input type="range" id="rSN" min="4" max="30" step="1" value="10"></label>
       <label><span>limit</span><output id="oLim">60</output><input type="range" id="rLim" min="5" max="200" step="5" value="60"></label>
-      <label><span>FE bütçesi</span><output id="oFE">6.000</output><input type="range" id="rFE" min="200" max="20000" step="100" value="6000"></label>
-      <label class="check"><input type="checkbox" id="cFair"><span>Yarışta k-means'e de aynı FE bütçesi (multi-start, k-means++)</span></label>
-      <button class="btn btn-sm btn-honey" id="bApply" type="button"><svg><use href="#i-replay"/></svg>Uygula ve yeniden başlat</button>
+      <label><span>En fazla FE</span><output id="oFE">6.000</output><input type="range" id="rFE" min="200" max="20000" step="100" value="6000"></label>
+      <label class="check"><input type="checkbox" id="cFair"><span>Yarışta k-means takılınca yeniden başlasın (multi-start, k-means++)</span></label>
+      <button class="btn btn-sm btn-primary" id="bApply" type="button"><svg><use href="#i-replay"/></svg>Uygula ve yeniden başlat</button>
     </details>
     <details class="formulas">
-      <summary>Formüller</summary>
+      <summary>Formüller ve kurallar</summary>
       <p><b>Amaç (SSE, Eq. 1):</b> f(c) = Σ<sub>i</sub> min<sub>k</sub> ‖x<sub>i</sub> − c<sub>k</sub>‖². Her çiçek en yakın kovana gider; toplam karesel uçuş yolu küçüldükçe bal artar.</p>
       <p><b>Komşu çözüm (Eq. 6):</b> v<sub>ij</sub> = x<sub>ij</sub> + φ<sub>ij</sub> (x<sub>ij</sub> − x<sub>kj</sub>), φ ∈ [−1, 1]. Yalnızca bir koordinat değişir; k rastgele başka bir kaynak.</p>
       <p><b>Greedy selection:</b> yeni çözüm daha iyiyse (ya da eşitse) eskisinin yerine geçer, değilse trial bir artar.</p>
       <p><b>Fitness (Eq. 4):</b> fit<sub>i</sub> = 1 / (1 + f<sub>i</sub>). <b>Onlooker (Eq. 5):</b> p<sub>i</sub> = fit<sub>i</sub> / Σ<sub>n</sub> fit<sub>n</sub>.</p>
       <p><b>Scout (Eq. 7):</b> trial<sub>i</sub> ≥ limit olan kaynak terk edilir, yerine rastgele kaynak gelir; cycle başına en fazla 1.</p>
-      <p><b>FE sayımı:</b> initialization SN, her cycle'da SN employed + SN onlooker + en fazla 1 scout. Toplam FE ≤ SN + (2·SN + 1)·MCN. Burada bütçe doğrudan FE ile verilir ve bütçe dolunca durulur (Mernik vd. 2015, Algoritma 1).</p>
-      <p><b>Robot (k-means):</b> her iterasyonda çiçekler en yakın kovana atanır, kovanlar kendi çiçeklerinin ortalamasına taşınır. Bir atama geçişi 1 FE sayılır.</p>
+      <p><b>FE sayımı:</b> initialization SN, her cycle'da SN employed + SN onlooker + en fazla 1 scout. Toplam FE ≤ SN + (2·SN + 1)·MCN (Mernik vd. 2015, Algoritma 1). k-means'te her atama geçişi ve her k-means++ başlangıcı 1 FE sayılır.</p>
+      <p><b>Yarış kuralı:</b> iki taraf aynı FE saatiyle ilerler. Hedefe, yani bilinen en iyi SSE'nin %1 yakınına daha az FE ile ulaşan kazanır. FE sınırı yalnızca süre sınırıdır; iki taraf da ulaşamazsa düşük SSE ile bitiren önde sayılır.</p>
     </details>
-    <p class="foot">Bal puanı = 100 × √(optimum SSE / SSE). Optimum, 60 k-means++ başlangıcının en iyisi.</p>
+    <p class="foot">Bal = 100 × √(bilinen en iyi SSE / SSE). Bilinen en iyi değer 60 k-means++ başlangıcının en iyisidir.</p>
   </div>
 </aside>
 
-<div id="modal" class="modal" hidden><div class="modal-card glass" id="modalCard" role="dialog" aria-modal="true"></div></div>
+<div id="modal" class="modal" hidden><div class="modal-card panel" id="modalCard" role="dialog" aria-modal="true"></div></div>
 <div id="toast" class="toast" role="status"></div>
-<noscript><p class="noscript">Bu oyun JavaScript ile çalışır.</p></noscript>
+<noscript><p class="noscript">Bu uygulama JavaScript ile çalışır.</p></noscript>
 
-<script src="js/data.js?v=1"></script>
-<script src="js/engine.js?v=1"></script>
-<script src="js/levels.js?v=1"></script>
-<script src="js/audio.js?v=1"></script>
-<script src="js/render.js?v=1"></script>
-<script src="js/app.js?v=1"></script>
+<script src="js/data.js?v=2"></script>
+<script src="js/engine.js?v=2"></script>
+<script src="js/levels.js?v=2"></script>
+<script src="js/audio.js?v=2"></script>
+<script src="js/render.js?v=2"></script>
+<script src="js/app.js?v=2"></script>
 </body>
 </html>

@@ -1,13 +1,19 @@
-/* Arı Kolonisi: oyun akışı, arayüz ve bilim masası. */
+/* Arı Kolonisi: oyun akışı, arayüz ve bilim masası.
+ *
+ * Karşılaştırma kuralı: iki algoritma aynı FE saatiyle ilerler. Hedef, bilinen en iyi SSE'nin %1 yakınıdır
+ * (ekranda 100 bal). Hedefe daha az FE ile ulaşan kazanır; FE sınırı yalnızca süre sınırıdır.
+ */
 (function () {
   'use strict';
   var E = window.Engine, LEVELS = window.LEVELS, MW = window.Meadow, M = MW.M, Sfx = window.Sfx;
   var body = document.body, canvas = document.getElementById('meadow');
+  var TARGET = 1.01;
   function $(id) { return document.getElementById(id); }
   function clamp(v, a, b) { return v < a ? a : v > b ? b : v; }
   function lerp(a, b, t) { return a + (b - a) * t; }
-  function starsOf(h) { return Engine.stars(Math.round(h)); } // ekranda görülen (yuvarlanmış) bal ile tutarlı
   function smooth(t) { t = clamp(t, 0, 1); return t * t * (3 - 2 * t); }
+  function ratingOf(h) { return E.stars(Math.round(h)); } // ekranda görülen (yuvarlanmış) bal ile tutarlı
+  function two(n) { return n < 10 ? '0' + n : String(n); }
 
   /* ------------------------------------------------------------------ kayıt */
   var KEY = 'ari-kolonisi-v1';
@@ -23,81 +29,50 @@
   var NF2 = new Intl.NumberFormat('tr-TR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
   var NF3 = new Intl.NumberFormat('tr-TR', { minimumFractionDigits: 3, maximumFractionDigits: 3 });
   function f0(v) { return NF0.format(v); }
-  function f1(v) { return NF1.format(v); }
   function f2(v) { return NF2.format(v); }
   function f3(v) { return NF3.format(v); }
-  function fse(v) { return v >= 100 ? f1(v) : f2(v); }
+  function fse(v) { return v >= 100 ? NF1.format(v) : f2(v); }
 
-  /* ------------------------------------------------------------------ maskot ve küçük parçalar */
-  var VIZIK = '<svg class="vizik" viewBox="0 0 160 150" aria-hidden="true">' +
-    '<g class="wl"><ellipse cx="46" cy="46" rx="30" ry="19" transform="rotate(-28 46 46)" fill="#EAF8FF" fill-opacity=".92" stroke="#86ABC0" stroke-width="3.5"/></g>' +
-    '<g class="wr"><ellipse cx="114" cy="46" rx="30" ry="19" transform="rotate(28 114 46)" fill="#EAF8FF" fill-opacity=".92" stroke="#86ABC0" stroke-width="3.5"/></g>' +
-    '<path d="M65 50C59 30 48 22 39 20M95 50c6-20 17-28 26-30" fill="none" stroke="#3A2410" stroke-width="4.5" stroke-linecap="round"/>' +
-    '<circle cx="38" cy="19" r="7.5" fill="#3A2410"/><circle cx="122" cy="19" r="7.5" fill="#3A2410"/>' +
-    '<circle cx="36" cy="17" r="2.4" fill="#fff" opacity=".7"/><circle cx="120" cy="17" r="2.4" fill="#fff" opacity=".7"/>' +
-    '<ellipse cx="80" cy="90" rx="52" ry="47" fill="url(#vzB)"/>' +
-    '<g clip-path="url(#vzClip)"><path d="M22 113q58 22 116 0v13q-58 22-116 0z" fill="#3A2410"/><path d="M30 135q50 17 100 0v30H30z" fill="#3A2410"/></g>' +
-    '<ellipse cx="80" cy="90" rx="52" ry="47" fill="none" stroke="#3A2410" stroke-width="5"/>' +
-    '<ellipse cx="62" cy="82" rx="12" ry="14" fill="#fff" stroke="#3A2410" stroke-width="3.5"/><ellipse cx="98" cy="82" rx="12" ry="14" fill="#fff" stroke="#3A2410" stroke-width="3.5"/>' +
-    '<g class="pupil"><circle cx="64" cy="85" r="7" fill="#3A2410"/><circle cx="100" cy="85" r="7" fill="#3A2410"/><circle cx="66.6" cy="81.6" r="2.6" fill="#fff"/><circle cx="102.6" cy="81.6" r="2.6" fill="#fff"/></g>' +
-    '<g class="lid"><ellipse cx="62" cy="82" rx="13" ry="15" fill="#FFC21A" stroke="#3A2410" stroke-width="3"/><ellipse cx="98" cy="82" rx="13" ry="15" fill="#FFC21A" stroke="#3A2410" stroke-width="3"/></g>' +
-    '<ellipse cx="45" cy="101" rx="8" ry="5" fill="#FF7E98" opacity=".7"/><ellipse cx="115" cy="101" rx="8" ry="5" fill="#FF7E98" opacity=".7"/>' +
-    '<path d="M70 101q10 13 20 0z" fill="#C2452E" stroke="#3A2410" stroke-width="3.5" stroke-linejoin="round"/>' +
-    '</svg>';
-  Array.prototype.forEach.call(document.querySelectorAll('.vz-slot'), function (el) { el.innerHTML = VIZIK; });
-
+  /* ------------------------------------------------------------------ küçük parçalar */
   function icon(id) { return '<svg aria-hidden="true"><use href="#' + id + '"/></svg>'; }
-  function starsHTML(n, cls) {
-    var s = '<span class="stars ' + (cls || '') + '">';
-    for (var i = 0; i < 3; i++) s += '<svg viewBox="0 0 24 24" class="' + (i < n ? 'on' : '') + '"><use href="#i-star"/></svg>';
+  function cellsHTML(n, cls) {
+    var s = '<span class="cells ' + (cls || '') + '" role="img" aria-label="3 üzerinden ' + n + '">';
+    for (var i = 0; i < 3; i++) s += '<i class="' + (i < n ? 'on' : '') + '"></i>';
     return s + '</span>';
   }
 
-  var jarSeq = 0;
-  function makeJar(el, label) {
-    var id = 'jarclip' + (++jarSeq);
-    var shape = 'M27 34h46c5 0 8 3 8 8v2c8 6 12 13 12 22v35c0 10-7 17-17 17H24c-10 0-17-7-17-17V66c0-9 4-16 12-22v-2c0-5 3-8 8-8z';
-    el.innerHTML = '<div class="jar"><svg viewBox="0 0 100 124" aria-hidden="true">' +
-      '<defs><clipPath id="' + id + '"><path d="' + shape + '"/></clipPath></defs>' +
-      '<path d="' + shape + '" fill="rgba(255,255,255,.4)"/>' +
-      '<g clip-path="url(#' + id + ')"><g class="lvl" style="transform:translateY(118px)">' +
-      '<path class="wv2" d="M0 5q12.5-7 25 0t25 0 25 0 25 0 25 0 25 0V140H0z" fill="#FFC53A"/>' +
-      '<path class="wv" d="M0 8q12.5-6 25 0t25 0 25 0 25 0 25 0 25 0V140H0z" fill="url(#honeyG)"/>' +
-      '</g></g>' +
-      '<path d="' + shape + '" fill="none" stroke="#fff" stroke-width="3.5"/>' +
-      '<path d="M19 54q-5 20 0 42" fill="none" stroke="#fff" stroke-width="4" stroke-linecap="round" opacity=".75"/>' +
-      '<rect x="20" y="16" width="60" height="17" rx="6" fill="#C8741A" stroke="#8F4F00" stroke-width="2.5"/>' +
-      '<path d="M24 22.5h52" stroke="#E9A04A" stroke-width="2.2" stroke-linecap="round"/>' +
-      '<rect x="31" y="70" width="38" height="21" rx="6" fill="#FFF6DD" stroke="#C98500" stroke-width="2"/>' +
-      '<text x="50" y="85" text-anchor="middle" font-family="Fredoka, Nunito, sans-serif" font-weight="700" font-size="12.5" fill="#8F4F00">BAL</text>' +
-      '</svg></div><div class="jar-num"><small>' + (label || 'BAL') + '</small><b>0</b></div>';
-    var lvl = el.querySelector('.lvl'), num = el.querySelector('.jar-num b'), jar = el.querySelector('.jar'), cur = -1;
+  function makeMeter(el, label) {
+    el.innerHTML = '<div class="meter-top"><span class="meter-lbl">' + label + '</span><span class="meter-val"><b>0</b><small>/100</small></span></div>' +
+      '<div class="meter-bar"><i></i></div><div class="meter-sub"></div>';
+    var num = el.querySelector('b'), bar = el.querySelector('.meter-bar i'), sub = el.querySelector('.meter-sub'), lbl = el.querySelector('.meter-lbl'), cur = -1;
     return {
-      set: function (v) {
+      set: function (v, s) {
         v = clamp(v || 0, 0, 100);
-        lvl.style.transform = 'translateY(' + (118 - v * 0.8).toFixed(1) + 'px)';
+        bar.style.width = v.toFixed(1) + '%';
         var r = Math.round(v);
         if (r !== cur) { num.textContent = r; cur = r; }
+        if (s !== undefined) sub.textContent = s;
       },
-      joy: function () { jar.classList.remove('full'); void jar.offsetWidth; jar.classList.add('full'); },
-      label: function (t) { el.querySelector('.jar-num small').textContent = t; }
+      label: function (t) { lbl.textContent = t; },
+      flash: function () { el.classList.remove('flash'); void el.offsetWidth; el.classList.add('flash'); }
     };
   }
 
   /* ------------------------------------------------------------------ durum */
   var G = {
-    mode: 'home', sub: '', li: 0, level: null, P: null, K: 3, ref: Infinity, refC: null,
+    mode: 'home', sub: '', li: 0, level: null, P: null, K: 3, ref: Infinity, refC: null, target: Infinity,
     scenes: [], main: null, rob: null,
-    abc: null, abcScene: null, abcKind: '', abcT: 0, budget: 0, speed: 'auto', slow: null, stepReq: false,
+    abc: null, abcScene: null, abcKind: '', speed: 'auto', slow: null, stepReq: false,
+    clock: 0, clockT: 0,
     player: null, playerSSE: 0, playerHoney: 0,
-    robot: null, fair: false,
+    robot: null, fair: false, raceStartC: null,
     drag: null, paint: null, focus: -1,
     free: { K: 3, flat: [] },
     labOpen: false,
     params: { SN: 10, limit: 60, maxFE: 6000 },
     t: 0, demoRestart: 0, resultTimer: 0, lastPulse: 0, coachLevel: -1
   };
-  var jarMain = makeJar($('jarMain'));
+  var meter = makeMeter($('meterMain'), 'Senin balın');
 
   /* ------------------------------------------------------------------ yardımcı arayüz */
   var coachText = $('coachText'), coachEl = $('coach'), lastSaid = '';
@@ -112,7 +87,7 @@
     var el = $('toast');
     el.textContent = msg; el.classList.add('show');
     clearTimeout(toastTimer);
-    toastTimer = setTimeout(function () { el.classList.remove('show'); }, 2400);
+    toastTimer = setTimeout(function () { el.classList.remove('show'); }, 2600);
   }
 
   function setActions(list) {
@@ -122,10 +97,10 @@
       if (a.node) { el.appendChild(a.node); return; }
       var b = document.createElement('button');
       b.type = 'button';
-      b.className = 'btn ' + (a.cls || 'btn-cream');
+      b.className = 'btn ' + (a.cls || '');
       if (a.id) b.id = a.id;
       b.innerHTML = (a.icon ? icon(a.icon) : '') + '<span>' + a.label + '</span>';
-      b.addEventListener('click', function () { Sfx.click(); a.onClick(); });
+      b.addEventListener('click', function () { Sfx.click(); a.onClick(b); });
       el.appendChild(b);
     });
   }
@@ -157,7 +132,7 @@
         var hw = (area.w - gap) / 2;
         r1 = { x: area.x, y: area.y, w: hw, h: area.h }; r2 = { x: area.x + hw + gap, y: area.y, w: hw, h: area.h };
       } else {
-        var tagH = 58, hh = (area.h - gap - tagH) / 2;
+        var tagH = 62, hh = (area.h - gap - tagH) / 2;
         r1 = { x: area.x, y: area.y, w: area.w, h: hh }; r2 = { x: area.x, y: area.y + hh + gap + tagH, w: area.w, h: hh };
       }
       G.rob.setRect(r1, now); G.main.setRect(r2, now);
@@ -168,13 +143,13 @@
   function placeTags(r1, r2, portrait) {
     var a = $('tagRobot'), b = $('tagBees'), vs = $('vsBadge');
     if (!portrait) {
-      a.style.left = (r1.x + r1.w / 2) + 'px'; a.style.top = (r1.y - 62) + 'px';
-      b.style.left = (r2.x + r2.w / 2) + 'px'; b.style.top = (r2.y - 62) + 'px';
+      a.style.left = (r1.x + r1.w / 2) + 'px'; a.style.top = (r1.y - 66) + 'px';
+      b.style.left = (r2.x + r2.w / 2) + 'px'; b.style.top = (r2.y - 66) + 'px';
       vs.style.left = (r1.x + r1.w + 9) + 'px'; vs.style.top = (r1.y + r1.h / 2) + 'px';
     } else {
       a.style.left = (r1.x + r1.w / 2) + 'px'; a.style.top = (r1.y + 6) + 'px';
-      b.style.left = (r2.x + r2.w / 2) + 'px'; b.style.top = (r2.y - 58) + 'px';
-      vs.style.left = (r1.x + r1.w - 34) + 'px'; vs.style.top = (r1.y + r1.h + 9) + 'px';
+      b.style.left = (r2.x + r2.w / 2) + 'px'; b.style.top = (r2.y - 60) + 'px';
+      vs.style.left = (r1.x + r1.w - 30) + 'px'; vs.style.top = (r1.y + r1.h + 9) + 'px';
     }
   }
 
@@ -207,13 +182,13 @@
     sc.world = { xmin: 0, xmax: 16, ymin: 0, ymax: 9 };
     sc.setData(P, K, null, G.t);
     sc.setHives(null);
-    G.P = P; G.K = K;
+    G.P = P; G.K = K; G.target = -Infinity;
     startABC(sc, P, K, { SN: 12, limit: 50, maxFE: 4200 }, 'demo');
   }
 
   function goLevels() {
     closeModal();
-    if (G.mode !== 'home' && G.mode !== 'levels') { goHome(); }
+    if (G.mode !== 'home' && G.mode !== 'levels') goHome();
     setMode('levels');
     buildLevelGrid();
     layout(false);
@@ -224,53 +199,64 @@
     grid.innerHTML = '';
     LEVELS.forEach(function (L, i) {
       var b = document.createElement('button');
-      b.type = 'button'; b.className = 'hextile';
-      b.setAttribute('aria-label', (i + 1) + '. çayır: ' + L.name + ', ' + (store.stars[L.id] || 0) + ' yıldız');
-      b.innerHTML = '<span class="num">' + (i + 1) + '</span><span class="hx"><canvas width="240" height="128"></canvas><span class="tn">' + L.name + '</span>' + starsHTML(store.stars[L.id] || 0) + '</span>';
+      b.type = 'button'; b.className = 'lvcard';
+      b.setAttribute('aria-label', (i + 1) + '. çayır: ' + L.name);
+      b.innerHTML = '<canvas width="480" height="256"></canvas><span class="lvmeta"><span class="lvno">' + two(i + 1) + '</span>' + cellsHTML(store.stars[L.id] || 0) + '</span>' +
+        '<span class="lvtitle">' + L.name + '</span><span class="lvblurb">' + L.blurb + '</span>';
       b.addEventListener('click', function () { Sfx.click(); startPlay(i); });
       grid.appendChild(b);
       drawPreview(b.querySelector('canvas'), L.make(), L.iris);
     });
     var f = document.createElement('button');
-    f.type = 'button'; f.className = 'hextile free';
-    f.innerHTML = '<span class="num">+</span><span class="hx"><canvas width="240" height="128"></canvas><span class="tn">Kendi çayırın</span><span class="stars"></span></span>';
+    f.type = 'button'; f.className = 'lvcard';
+    f.innerHTML = '<canvas width="480" height="256"></canvas><span class="lvmeta"><span class="lvno">+</span></span>' +
+      '<span class="lvtitle">Kendi verin</span><span class="lvblurb">Çiçekleri sen ek, kovan sayısını sen seç</span>';
     f.addEventListener('click', function () { Sfx.click(); startFree(); });
     grid.appendChild(f);
-    var g = f.querySelector('canvas').getContext('2d'), rr = E.makeRng(5);
-    for (var q = 0; q < 34; q++) {
-      var x = 16 + rr() * 208, y = 14 + rr() * 100;
-      g.fillStyle = '#FFFBEA'; g.beginPath(); g.arc(x, y, 3.2, 0, Math.PI * 2); g.fill();
-      g.fillStyle = '#FFC21A'; g.beginPath(); g.arc(x, y, 1.3, 0, Math.PI * 2); g.fill();
-    }
+    drawPreview(f.querySelector('canvas'), null, false);
   }
 
   function drawPreview(cv, P, iris) {
-    var g = cv.getContext('2d'), b = E.bounds(P), W = cv.width, H = cv.height, pad = 12;
-    var s = Math.min((W - 2 * pad) / (b.xmax - b.xmin), (H - 2 * pad) / (b.ymax - b.ymin));
+    var g = cv.getContext('2d'), W = cv.width, H = cv.height, pad = 26;
+    var bg = g.createLinearGradient(0, 0, W, H);
+    bg.addColorStop(0, '#8FC765'); bg.addColorStop(1, '#5E9E45');
+    g.fillStyle = bg; g.fillRect(0, 0, W, H);
+    if (!P) {
+      g.strokeStyle = 'rgba(254,254,251,0.8)'; g.setLineDash([8, 8]); g.lineWidth = 2;
+      g.strokeRect(pad, pad, W - 2 * pad, H - 2 * pad); g.setLineDash([]);
+      g.fillStyle = '#FEFEFB'; g.font = '600 64px "Libre Franklin", sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
+      g.fillText('+', W / 2, H / 2 + 2);
+      return;
+    }
+    var b = E.bounds(P), s = Math.min((W - 2 * pad) / (b.xmax - b.xmin), (H - 2 * pad) / (b.ymax - b.ymin));
     var ox = (W - (b.xmax - b.xmin) * s) / 2, oy = (H - (b.ymax - b.ymin) * s) / 2;
     for (var i = 0; i < P.n; i++) {
       var x = ox + (P.x[i] - b.xmin) * s, y = H - (oy + (P.y[i] - b.ymin) * s);
-      g.fillStyle = iris ? '#D9C2FF' : '#FFFBEA';
-      g.beginPath(); g.arc(x, y, 3.2, 0, Math.PI * 2); g.fill();
-      g.fillStyle = '#FFC21A'; g.beginPath(); g.arc(x, y, 1.3, 0, Math.PI * 2); g.fill();
+      g.fillStyle = iris ? '#E2D3FF' : '#FEFEFB';
+      g.beginPath(); g.arc(x, y, 5, 0, Math.PI * 2); g.fill();
+      g.fillStyle = '#F2B01E'; g.beginPath(); g.arc(x, y, 2, 0, Math.PI * 2); g.fill();
     }
   }
 
   function updateLevelChip() {
-    var L = G.level, idx = G.li === 'free' ? '+' : (G.li + 1);
-    $('lvNum').textContent = idx;
+    var L = G.level;
+    $('lvNum').textContent = G.li === 'free' ? '+' : two(G.li + 1);
     $('lvName').textContent = L ? L.name : '';
-    $('lvStars').innerHTML = L && L.id !== 'free' ? starsHTML(store.stars[L.id] || 0, 'sm').replace(/^<span class="stars sm">|<\/span>$/g, '') : '';
+    $('lvStars').innerHTML = L && L.id !== 'free' ? cellsHTML(store.stars[L.id] || 0) : '';
   }
 
   /* ---- oyun: kovanları yerleştir → arıları çağır → sonuç */
+  function setReference(P, K) {
+    var ref = E.reference(P, K, 60, 7);
+    G.ref = ref.sse; G.refC = ref.C; G.target = ref.sse * TARGET;
+  }
+
   function startPlay(li) {
     closeModal(); stopRun();
     var L = LEVELS[li];
     G.li = li; G.level = L; G.K = L.K;
     G.P = L.make();
-    var ref = E.reference(G.P, G.K, 60, 7);
-    G.ref = ref.sse; G.refC = ref.C;
+    setReference(G.P, G.K);
     var sc = new MW.Scene({ style: 'bee', shape: L.iris ? 'iris' : 'daisy' });
     sc.setData(G.P, G.K, L.trap, G.t);
     G.scenes = [sc]; G.main = sc; G.rob = null;
@@ -301,10 +287,10 @@
     G.player = Float64Array.from(C);
     setMode(G.mode === 'free' ? 'free' : 'play', 'try');
     G.coachLevel = -1;
-    jarMain.label('SENİN BALIN');
+    meter.label('Senin balın');
     updatePlayerHoney(true);
-    coach('Kovanları sürükle, çiçeklerin yanına koy!', 'Kovan çiçeklere ne kadar yakınsa arılar o kadar çok bal yapar.');
-    setActions([{ label: 'Arıları çağır', icon: 'i-bee', cls: 'btn-lg attn', id: 'bCall', onClick: callBees }]);
+    coach('Kovanları sürükleyip çiçek gruplarının ortasına yerleştir.', 'Her çiçek en yakın kovana gider. Yollar kısaldıkça bal artar.');
+    setActions([{ label: 'Arıları çağır', icon: 'i-bee', cls: 'btn-honey btn-lg attn', id: 'bCall', onClick: callBees }]);
     labReset();
     if (!store.dragged) setTimeout(showHand, 900);
   }
@@ -312,13 +298,13 @@
   function updatePlayerHoney(silent) {
     G.playerSSE = E.sse(G.P, G.player, G.K);
     G.playerHoney = E.honey(G.ref, G.playerSSE);
-    jarMain.set(G.playerHoney);
-    if (silent) { G.coachLevel = starsOf(G.playerHoney); return; }
-    var lvl = starsOf(G.playerHoney);
+    meter.set(G.playerHoney, 'SSE ' + fse(G.playerSSE));
+    var lvl = ratingOf(G.playerHoney);
+    if (silent) { G.coachLevel = lvl; return; }
     if (lvl > G.coachLevel) {
-      if (lvl === 3) { coach('Harika! Neredeyse en iyi yer.', 'Şimdi arıları çağır, bakalım onlar ne bulacak?'); jarMain.joy(); }
-      else if (lvl === 2) coach('Çok iyi! Biraz daha yaklaştır.', 'Her renkteki çiçeklerin tam ortasını bul.');
-      else if (lvl === 1) coach('Güzel, bal artıyor!', 'Kovanlar çiçek bahçelerine gitsin.');
+      if (lvl === 3) { coach('Optimuma çok yakınsın.', 'Şimdi arıları çağırıp karşılaştır.'); meter.flash(); }
+      else if (lvl === 2) coach('Optimuma yaklaştın.', 'Kovanları biraz daha ortalamayı dene.');
+      else if (lvl === 1) coach('Bal artıyor.', 'Her kovanı bir çiçek grubunun ortasına taşı.');
     }
     G.coachLevel = Math.max(G.coachLevel, lvl);
   }
@@ -337,16 +323,17 @@
   function rerunBees() {
     clearTimeout(G.resultTimer);
     setMode(G.mode, 'bees');
-    jarMain.label('ARILARIN BALI');
+    meter.label('Arıların balı');
     startABC(G.main, G.P, G.K, G.params, 'play');
-    coach('Arılar iş başında!', 'Her arı bir planı dener. İyi planlara daha çok arı koşar.');
+    coach('Koloni çalışıyor.', 'Her arı bir çözümü dener; iyi çözümler daha çok arı çeker. Hedef: 100 bal.');
     setActions([{ label: 'Sonuca atla', icon: 'i-next', onClick: skipToEnd }]);
   }
 
-  /* ---- ABC'yi sürmek */
+  /* ------------------------------------------------------------------ ABC ve ortak FE saati */
   function startABC(sc, P, K, p, kind) {
     var abc = new E.ABC(P, K, { SN: p.SN, limit: p.limit, maxFE: p.maxFE });
-    G.abc = abc; G.abcScene = sc; G.abcKind = kind; G.abcT = 0; G.budget = 0; G.slow = null; G.stepReq = false;
+    G.abc = abc; G.abcScene = sc; G.abcKind = kind; G.slow = null; G.stepReq = false;
+    G.clock = 0; G.clockT = 0;
     sc.hives = []; sc.focus = G.focus = -1;
     sc.initPlans(abc.SN); sc.spawnColony(abc.SN); sc.plansOn = true;
     tuneSpeed();
@@ -357,47 +344,70 @@
     var sc = G.abcScene;
     if (!sc) return;
     var sp = G.abcKind === 'demo' ? 'demo' : G.speed;
-    var v = { step: 300, slow: 300, mid: 380, fast: 560, auto: 440, demo: 320 }[sp];
-    var pr = { step: 6, slow: 6, mid: 10, fast: 16, auto: 13, demo: 8 }[sp];
-    sc.setBeeSpeed(v); sc.planRate = pr;
+    sc.setBeeSpeed({ step: 300, slow: 300, mid: 380, fast: 560, auto: 440, demo: 320 }[sp]);
+    sc.planRate = { step: 6, slow: 6, mid: 10, fast: 16, auto: 13, demo: 8 }[sp];
     sc.hiveRate = sp === 'slow' || sp === 'step' ? 6 : 9;
   }
 
-  function driveABC(dt) {
+  // Otomatik hız: başta yavaş (robotun adımları ve initialization görülsün), sonra hızlanır.
+  function clockRate(t) {
+    if (t < 1.5) return 6;
+    if (t < 5.5) return lerp(6, 260, smooth((t - 1.5) / 4));
+    return lerp(260, 1800, smooth((t - 5.5) / 5));
+  }
+
+  function beesRunning() { var A = G.abc; return !!(A && !A.done && !A.finished); }
+
+  function drive(dt) {
     var A = G.abc;
     if (!A) return;
-    if (A.done && !G.slow) return;
-    var sp = G.abcKind === 'demo' ? 'demo' : G.speed;
-    if (sp === 'step' || sp === 'slow') { driveSlow(dt); return; }
-    G.abcT += dt;
-    var rate;
-    if (sp === 'demo') rate = 70;
-    else if (sp === 'mid') rate = 24;
-    else if (sp === 'fast') rate = 1500;
-    else rate = G.abcT < 1 ? 24 : lerp(24, A.maxFE / 2.4, smooth((G.abcT - 1) / 3));
-    G.budget += rate * dt;
-    var n = Math.min(Math.floor(G.budget), 6000), mode = sp === 'mid' ? 'mid' : 'fast';
-    G.budget -= n;
-    for (var i = 0; i < n; i++) {
+    var sp = G.abcKind === 'demo' ? 'demo' : G.speed, slowMode = sp === 'slow' || sp === 'step';
+    if (slowMode && (beesRunning() || G.slow)) {
+      driveSlow(dt);
+      G.clock = Math.max(G.clock, A.fe);
+    } else {
+      G.clockT += dt;
+      var rate = sp === 'demo' ? 70 : sp === 'mid' ? 24 : sp === 'fast' ? 1500 : clockRate(G.clockT);
+      if (!beesRunning()) rate = Math.max(rate, clockRate(G.clockT)); // arılar bittiyse robot beklemeden ilerlesin
+      G.clock += rate * dt;
+      if (beesRunning()) stepBeesTo(G.clock, sp === 'mid' ? 'mid' : 'fast');
+    }
+    if (G.robot && !G.robot.done) stepRobotTo(G.clock);
+    if ((A.done || A.finished) && !A.reported && !G.slow) onAbcDone();
+  }
+
+  function stepBeesTo(limitFE, mode) {
+    var A = G.abc, n = 0;
+    while (beesRunning() && A.fe < limitFE && n < 8000) {
       var ev = A.step();
       if (!ev) break;
+      n++;
       commitEvent(ev, mode);
+      if (checkBeesTarget()) break;
     }
-    if (A.done) onAbcDone();
+  }
+
+  function checkBeesTarget() {
+    var A = G.abc;
+    if (!A || G.abcKind === 'demo' || A.finished || !(A.bestF <= G.target)) return false;
+    A.finished = true; A.hitFE = A.fe;
+    beesArrived();
+    return true;
   }
 
   function driveSlow(dt) {
     var A = G.abc, s = G.slow, sc = G.abcScene;
     if (!s) {
-      if (A.done) { onAbcDone(); return; }
+      if (!beesRunning()) return;
       if (G.speed === 'step' && !G.stepReq) return;
       G.stepReq = false;
       var ev = A.step();
-      if (!ev) { onAbcDone(); return; }
+      if (!ev) return;
       s = G.slow = { ev: ev, stage: 'fly', t: 0, bee: null, fx: null };
       labEvent(ev, 'slow');
       if (ev.type === 'init' || ev.type === 'scout') {
         commitEvent(ev, 'slow-nolab');
+        checkBeesTarget();
         s.stage = 'hold'; s.t = ev.type === 'scout' ? -0.9 : -0.25;
         return;
       }
@@ -419,6 +429,7 @@
       if (s.t > 0.6) {
         s.fx.res = e.accepted ? 1 : -1; s.fx.tRes = s.fx.t;
         commitEvent(e, 'slow-nolab');
+        checkBeesTarget();
         s.stage = 'hold'; s.t = 0;
       }
     } else if (s.t > 0.45) {
@@ -452,7 +463,7 @@
       }
       var cx = ev.cand[2 * ev.center], cy = ev.cand[2 * ev.center + 1];
       if (slow) {
-        if (ev.accepted) { sc.spark(cx, cy, '#B8FF9A', true); Sfx.ok(); } else { sc.cross(cx, cy); Sfx.no(); }
+        if (ev.accepted) { sc.spark(cx, cy, '#B8F5A0', true); Sfx.ok(); } else { sc.cross(cx, cy); Sfx.no(); }
       } else if (mode === 'mid' && ev.accepted) sc.spark(cx, cy, '#FFF2A8');
       labFlash(ev.i, ev.type);
     }
@@ -475,7 +486,7 @@
   function flushSlow() {
     var s = G.slow;
     if (!s) return;
-    if ((s.stage === 'fly' || s.stage === 'show') && s.ev.type !== 'init' && s.ev.type !== 'scout') commitEvent(s.ev, 'silent');
+    if ((s.stage === 'fly' || s.stage === 'show') && s.ev.type !== 'init' && s.ev.type !== 'scout') { commitEvent(s.ev, 'silent'); checkBeesTarget(); }
     if (s.fx) { s.fx.res = s.ev.accepted ? 1 : -1; s.fx.tRes = s.fx.t; }
     G.slow = null;
     if (G.focus < 0 && G.abcScene) G.abcScene.focus = -1;
@@ -483,15 +494,28 @@
 
   function skipToEnd() {
     var A = G.abc;
-    if (A && !A.done) {
+    if (A) {
       flushSlow();
       var ev;
-      while ((ev = A.step())) commitEvent(ev, 'silent');
-      if (G.focus < 0 && G.abcScene) G.abcScene.focus = -1;
+      while (beesRunning() && (ev = A.step())) { commitEvent(ev, 'silent'); if (checkBeesTarget()) break; }
+      if (!A.finished && !A.done) A.step();
     }
-    if (G.robot) finishRobot(true);
-    if (A) onAbcDone();
+    if (G.robot && !G.robot.done) stepRobotTo(Infinity);
+    if (A && !A.reported) onAbcDone();
   }
+
+  function beesArrived() {
+    var A = G.abc, sc = G.abcScene;
+    sc.pulseHives();
+    if (G.abcKind === 'race') {
+      setTag('tagBees', 'hit', 'Hedefte · ' + f0(A.hitFE) + ' FE');
+      burstOver(sc);
+      Sfx.best();
+      if (G.robot && !G.robot.done) coach('Arılar hedefte: ' + f0(A.hitFE) + ' FE.', 'Robot hâlâ arıyor.');
+    } else if (G.abcKind === 'play') meter.flash();
+  }
+
+  function burstOver(sc) { var r = sc.rect; M.burst(r.x + r.w / 2, r.y + r.h * 0.4, 46); }
 
   function onAbcDone() {
     var A = G.abc;
@@ -502,72 +526,63 @@
     Sfx.buzz(0);
     if (G.abcKind === 'play') {
       setMode(G.mode, 'done');
-      jarMain.set(E.honey(G.ref, A.bestF)); jarMain.joy();
-      coach('Arılar bitirdi!', 'Bakalım kim daha çok bal yaptı?');
+      meter.set(E.honey(G.ref, A.bestF), A.finished ? 'Hedefe ' + f0(A.hitFE) + ' FE' : 'FE sınırı: ' + f0(A.fe));
+      if (A.finished) coach('Arılar hedefe ulaştı.', f0(A.hitFE) + ' FE kullandılar.');
+      else coach('FE sınırı doldu.', 'Arıların en iyi SSE değeri ' + fse(A.bestF) + '.');
       setActions([
         { label: 'Tekrar dene', icon: 'i-replay', onClick: function () { closeModal(); enterTry(G.player); } },
-        { label: 'Sonucu göster', icon: 'i-flag', cls: 'btn', onClick: showPlayResult }
+        { label: 'Sonucu göster', icon: 'i-next', cls: 'btn-primary', onClick: showPlayResult }
       ]);
       G.resultTimer = setTimeout(showPlayResult, 900);
-    } else if (G.abcKind === 'race') maybeFinishRace();
+    } else if (G.abcKind === 'race') {
+      if (!A.finished) setTag('tagBees', 'limit', 'FE sınırı doldu');
+      maybeFinishRace();
+    }
   }
 
   /* ---- sonuç ekranı */
+  function personHTML(cls, ico, name, algo, rank, big, unit, note) {
+    return '<div class="pl ' + cls + '"><div class="who">' + icon(ico) + '<b>' + name + '</b>' + (algo ? '<small>' + algo + '</small>' : '') +
+      (rank ? '<span class="grow"></span><span class="rank">' + rank + '</span>' : '') + '</div>' +
+      '<div class="big">' + big + (unit ? '<small>' + unit + '</small>' : '') + '</div><p>' + note + '</p></div>';
+  }
+
   function showPlayResult() {
     var A = G.abc;
     if (!A) return;
-    var me = E.honey(G.ref, G.playerSSE), bees = E.honey(G.ref, A.bestF), st = starsOf(me);
+    var me = E.honey(G.ref, G.playerSSE), bees = E.honey(G.ref, A.bestF), st = ratingOf(me);
     var id = G.level.id;
     if (id !== 'free' && st > (store.stars[id] || 0)) { store.stars[id] = st; save(); updateLevelChip(); }
-    var title = ['Bir daha dene!', 'Güzel!', 'Harika!', 'Süper!'][st];
-    var msg = me >= bees - 0.5 ? 'Arılar kadar iyi buldun!' :
-      st >= 2 ? 'Çok yaklaştın! Arılar biraz daha iyi bir yer buldu.' :
-        'Arılar daha iyi bir yer buldu. Kovanlarını arıların yerine taşımayı dene!';
+    var title = st === 3 ? (me >= 99.5 ? 'Optimumu buldun' : 'Optimuma çok yakın') : ['Tekrar dene', 'Geliştirilebilir', 'İyi bir yerleşim'][st];
+    var msg = me >= 99.5 ? 'Senin yerleşimin arıların bulduğu kadar iyi.' :
+      me >= bees - 0.5 ? 'Arılar kadar iyi bir yerleşim buldun.' :
+        'Arıların bulduğu kovan yerleri çayırda duruyor. Kendi kovanlarını onlarınkine yaklaştırıp tekrar dene.';
     var isLast = G.li === LEVELS.length - 1 || G.li === 'free';
-    var html = '<h2>' + title + '</h2>' + starsHTML(st, 'big') +
-      '<div class="vsjars"><div class="vj" id="vjMe"></div><div class="vj" id="vjBees"></div></div>' +
-      '<p class="msg">' + msg + '</p>' +
-      '<p class="sci">Senin SSE: <b>' + fse(G.playerSSE) + '</b> · Arıların SSE: <b>' + fse(A.bestF) + '</b> · ' +
-      f0(A.fe) + ' FE, ' + A.cycle + ' cycle, ' + A.scouts + ' scout · bilinen en iyi: ' + fse(G.ref) + '</p>' +
+    var html = '<p class="kicker">' + G.level.name + ' · sonuç</p><h2>' + title + '</h2>' + cellsHTML(st, 'big') +
+      '<div class="podium">' +
+      personHTML(bees > me + 0.5 ? '' : 'win', 'i-hive', 'Senin yerleşimin', '', '', Math.round(me), 'bal', 'SSE ' + fse(G.playerSSE)) +
+      personHTML(bees > me + 0.5 ? 'win' : '', 'i-bee', 'Arılar', 'ABC', '', Math.round(bees), 'bal',
+        A.finished ? 'Hedefe ' + f0(A.hitFE) + ' FE’de ulaştı · SSE ' + fse(A.bestF) : 'FE sınırında durdu · SSE ' + fse(A.bestF)) +
+      '</div><p class="msg">' + msg + '</p>' +
       '<div class="row">' +
-      '<button class="btn btn-cream" id="rAgain" type="button">' + icon('i-replay') + 'Tekrar dene</button>' +
-      '<button class="btn btn-cream" id="rRace" type="button">' + icon('i-robot') + 'Robotla yarıştır</button>' +
-      '<button class="btn" id="rNext" type="button">' + (isLast ? 'Yeni çayır' : 'Sonraki çayır') + icon('i-next') + '</button>' +
+      '<button class="btn" id="rAgain" type="button">' + icon('i-replay') + 'Tekrar dene</button>' +
+      '<button class="btn" id="rRace" type="button">' + icon('i-robot') + 'k-means ile yarıştır</button>' +
+      '<button class="btn btn-primary" id="rNext" type="button">' + (isLast ? 'Kendi verin' : 'Sonraki çayır') + icon('i-next') + '</button>' +
       '</div>';
     openModal(html);
-    var j1 = makeJarCard($('vjMe'), 'Sen', 'senin kovanların'), j2 = makeJarCard($('vjBees'), 'Arılar', 'ABC');
-    setTimeout(function () { j1.set(me); j2.set(bees); }, 250);
-    if (bees > me + 0.5) $('vjBees').classList.add('win'); else $('vjMe').classList.add('win');
-    var starEls = document.querySelectorAll('#modalCard .stars.big svg');
-    Array.prototype.forEach.call(starEls, function (s, i) {
-      s.style.animationDelay = (0.35 + i * 0.28) + 's';
-      if (i < st) setTimeout(function () { Sfx.star(i); }, 350 + i * 280);
+    var cells = document.querySelectorAll('#modalCard .cells.big i');
+    Array.prototype.forEach.call(cells, function (c, i) {
+      c.style.animationDelay = (0.25 + i * 0.22) + 's';
+      if (i < st) setTimeout(function () { Sfx.star(i); }, 250 + i * 220);
     });
-    if (st >= 2) setTimeout(function () { M.burst(innerWidth / 2, innerHeight * 0.35, st === 3 ? 140 : 70); Sfx.win(); }, 380 + st * 280);
-    vizikHappy();
+    if (st === 3) setTimeout(function () { M.burst(innerWidth / 2, innerHeight * 0.3, 60); Sfx.win(); }, 900);
     $('rAgain').onclick = function () { Sfx.click(); closeModal(); enterTry(G.player); };
     $('rRace').onclick = function () { Sfx.click(); startRace(G.li); };
-    $('rNext').onclick = function () { Sfx.click(); if (G.li === 'free') startFree(); else if (isLast) startFree(); else startPlay(G.li + 1); };
+    $('rNext').onclick = function () { Sfx.click(); if (isLast) startFree(); else startPlay(G.li + 1); };
     $('rNext').focus();
   }
 
-  function makeJarCard(el, name, sub) {
-    var box = document.createElement('div');
-    el.appendChild(box);
-    var j = makeJar(box, name.toUpperCase());
-    var p = document.createElement('p');
-    p.innerHTML = name + '<small>' + sub + '</small>';
-    el.appendChild(p);
-    return j;
-  }
-
-  function vizikHappy() {
-    var v = document.querySelector('.vz-coach .vizik');
-    if (!v) return;
-    v.classList.remove('happy'); void v.getBoundingClientRect(); v.classList.add('happy');
-  }
-
-  /* ---- robotla yarış */
+  /* ---- k-means ile yarış */
   function levelFor(li) { return li === 'free' ? G.freeLevel : LEVELS[li]; }
 
   function startRace(li) {
@@ -576,8 +591,7 @@
     if (!L) { li = 1; L = LEVELS[1]; }
     G.li = li; G.level = L; G.K = L.K;
     G.P = L.make();
-    var ref = E.reference(G.P, G.K, 60, 7);
-    G.ref = ref.sse; G.refC = ref.C;
+    setReference(G.P, G.K);
     var shape = L.iris ? 'iris' : 'daisy';
     var rob = new MW.Scene({ style: 'robot', shape: shape }), bees = new MW.Scene({ style: 'bee', shape: shape });
     rob.framed = bees.framed = true; rob.pad = bees.pad = 0.05;
@@ -588,15 +602,29 @@
     setMode('race', 'setup');
     layout(true);
     updateLevelChip();
+    G.raceStartC = null;
     setRobotStart(L.trap ? 'trap' : 'random', true);
     resetTags();
-    coach('Robotun kovanlarını istediğin yere koy.', 'Robot k-means, arılar ABC kullanır. Hazırsan yarışı başlat!');
-    var acts = [];
+    coach('Robotun kovanlarını yerleştir.', 'Robot k-means, arılar ABC kullanır. İkisi aynı FE saatiyle ilerler; 100 bala ilk ulaşan kazanır.');
+    raceSetupActions();
+    labReset();
+  }
+
+  function fairLabel() { return 'Yeniden başlatma: ' + (G.fair ? 'açık' : 'kapalı'); }
+
+  function raceSetupActions() {
+    var L = G.level, acts = [];
     if (L.trap) acts.push({ label: 'Tuzak', icon: 'i-trap', onClick: function () { setRobotStart('trap'); } });
     acts.push({ label: 'Rastgele', icon: 'i-dice', onClick: function () { setRobotStart('random'); } });
-    acts.push({ label: 'Başlat', icon: 'i-flag', cls: 'btn-lg btn-green attn', id: 'bGo', onClick: runRace });
+    acts.push({
+      label: fairLabel(), icon: 'i-replay', onClick: function (b) {
+        G.fair = !G.fair; $('cFair').checked = G.fair;
+        b.querySelector('span').textContent = fairLabel();
+        toast(G.fair ? 'k-means takılınca k-means++ ile yeniden başlayacak (multi-start).' : 'k-means tek bir başlangıçla çalışacak.');
+      }
+    });
+    acts.push({ label: 'Başlat', icon: 'i-flag', cls: 'btn-primary btn-lg attn', id: 'bGo', onClick: runRace });
     setActions(acts);
-    labReset();
   }
 
   function setRobotStart(kind, silent) {
@@ -605,13 +633,14 @@
     else C = E.forgy(G.P, G.K, E.makeRng((Math.random() * 1e9) >>> 0));
     G.rob.setHives(C, !!silent);
     G.rob.bob = true;
-    if (!silent) { Sfx.pop(); toast(kind === 'trap' ? 'Tuzak başlangıç: iki kovan aynı yerde başlıyor.' : 'Kovanlar rastgele çiçeklerden başlıyor.'); }
+    if (!silent) { Sfx.pop(); toast(kind === 'trap' ? 'Tuzak başlangıç: iki kovan aynı çiçek grubunda.' : 'Kovanlar rastgele çiçeklerden başlıyor.'); }
     updateTag('tagRobot', 0, E.honey(G.ref, E.sse(G.P, C, G.K)));
   }
 
   function runRace() {
     if (G.sub !== 'setup' && G.sub !== 'done') return;
     closeModal();
+    clearTimeout(G.resultTimer);
     var start = G.raceStartC && G.sub === 'done' ? G.raceStartC : G.rob.hiveTargets();
     G.raceStartC = Float64Array.from(start);
     G.rob.setHives(start, true);
@@ -620,134 +649,160 @@
     resetTags();
     var maxFE = G.params.maxFE;
     if (!G.fair) {
-      var km = E.kmeans(G.P, start, G.K, 500), curve = [];
-      for (var s = 1; s < km.hist.length; s++) curve.push([s, E.sse(G.P, km.hist[s], G.K)]);
-      G.robot = { kind: 'single', km: km, idx: 0, fe: 0, t: 0, stepDur: 0.62, done: false, bestF: E.sse(G.P, start, G.K), curve: curve };
+      var km = E.kmeans(G.P, start, G.K, maxFE);
+      G.robot = { kind: 'single', km: km, idx: 0, fe: 0, done: false, bestF: E.sse(G.P, start, G.K), curve: [] };
     } else {
-      var mm = E.kmeansMulti(G.P, G.K, maxFE, (Math.random() * 1e9) >>> 0), steps = [], fe = 0, best = Infinity, bestC = null, mcurve = [];
+      // ilk deneme verilen başlangıçtan; takılınca kalan bütçeyle k-means++ ile yeniden başlar
+      var first = E.kmeans(G.P, start, G.K, maxFE), steps = [], fe = 0, best = Infinity, bestC = null;
+      for (var q0 = 1; q0 < first.hist.length; q0++) {
+        fe += 1;
+        steps.push({ C: first.hist[q0], fe: fe, sse: E.sse(G.P, first.hist[q0], G.K) });
+      }
+      var mm = E.kmeansMulti(G.P, G.K, Math.max(0, maxFE - fe), (Math.random() * 1e9) >>> 0);
       mm.runs.forEach(function (run) {
         fe += 1;
-        var s0 = E.sse(G.P, run.C0, G.K);
-        steps.push({ C: run.C0, fe: fe, sse: s0 });
+        steps.push({ C: run.C0, fe: fe, sse: E.sse(G.P, run.C0, G.K), seed: true });
         for (var q = 1; q < run.res.hist.length; q++) {
           fe += 1;
-          var sq = E.sse(G.P, run.res.hist[q], G.K);
-          steps.push({ C: run.res.hist[q], fe: fe, sse: sq });
+          steps.push({ C: run.res.hist[q], fe: fe, sse: E.sse(G.P, run.res.hist[q], G.K) });
         }
       });
-      steps.forEach(function (st) { if (st.sse < best) { best = st.sse; bestC = st.C; mcurve.push([st.fe, best]); } st.best = best; st.bestC = bestC; });
-      G.robot = { kind: 'multi', steps: steps, i: -1, fe: 0, done: false, bestF: Infinity, curve: mcurve, runs: mm.runs.length };
+      steps.forEach(function (st) { if (st.sse < best) { best = st.sse; bestC = st.C; } st.best = best; st.bestC = bestC; });
+      G.robot = { kind: 'multi', steps: steps, i: -1, fe: 0, done: false, bestF: E.sse(G.P, start, G.K), bestC: null, curve: [], runs: 1 };
       G.rob.initPlans(1);
     }
     startABC(G.main, G.P, G.K, G.params, 'race');
-    coach('Yarış başladı!', G.fair ? 'Bu kez robot da aynı FE bütçesini kullanıyor: takılınca yeniden başlıyor (multi-start).' : 'Robot her adımda kovanları kendi çiçeklerinin ortasına taşır.');
+    coach('Yarış sürüyor.', G.fair ? 'Robot takılınca k-means++ ile yeniden başlıyor (multi-start).' : 'Robot tek bir başlangıçla çalışıyor. Hedef: 100 bal.');
     setActions([{ label: 'Sonuca atla', icon: 'i-next', onClick: skipToEnd }]);
   }
 
-  function driveRobot(dt) {
+  function stepRobotTo(limitFE) {
     var R = G.robot;
     if (!R || R.done) return;
     if (R.kind === 'single') {
-      R.t += dt;
-      while (R.t >= R.stepDur && !R.done) {
-        R.t -= R.stepDur;
+      while (!R.done && R.fe < limitFE) {
         R.idx++; R.fe = R.idx;
         var C = R.km.hist[R.idx];
         G.rob.setHives(C);
         R.bestF = E.sse(G.P, C, G.K);
-        Sfx.tick();
-        if (R.idx >= R.km.hist.length - 1) finishRobot(false);
+        R.curve.push([R.fe, R.bestF]);
+        if (limitFE !== Infinity) Sfx.tick();
+        if (R.bestF <= G.target) robotDone('hit');
+        else if (R.idx >= R.km.hist.length - 1) robotDone(R.km.fe >= G.params.maxFE ? 'limit' : 'stuck');
       }
-    } else {
-      var target = G.abc && !G.abc.done ? G.abc.fe : Infinity, last = null;
-      while (R.i + 1 < R.steps.length && R.steps[R.i + 1].fe <= target) { R.i++; last = R.steps[R.i]; }
-      if (last) {
-        R.fe = last.fe;
-        G.rob.setPlan(0, last.C, 'move');
-        if (last.best < R.bestF - 1e-9) {
-          R.bestF = last.best;
-          var cur = G.rob.hiveTargets();
-          if (cur.length === last.bestC.length) G.rob.setHives(E.reorder(last.bestC, E.matchOrder(cur, last.bestC, G.K)));
-          else G.rob.setHives(last.bestC);
-          G.rob.pulseHives();
-        }
-      }
-      if (R.i >= R.steps.length - 1) finishRobot(false);
+      return;
     }
+    var last = null, improved = false;
+    while (!R.done && R.i + 1 < R.steps.length && R.steps[R.i + 1].fe <= limitFE) {
+      R.i++; last = R.steps[R.i]; R.fe = last.fe;
+      if (last.seed) R.runs++;
+      if (last.best < R.bestF - 1e-9) { R.bestF = last.best; R.bestC = last.bestC; R.curve.push([R.fe, R.bestF]); improved = true; }
+      if (R.bestF <= G.target) break;
+    }
+    if (last && limitFE !== Infinity) G.rob.setPlan(0, last.C, 'move');
+    if (improved) showRobotBest(limitFE !== Infinity);
+    if (!R.done && R.bestF <= G.target) robotDone('hit');
+    else if (!R.done && R.i >= R.steps.length - 1) robotDone('limit');
   }
 
-  function finishRobot(skip) {
+  function showRobotBest(animate) {
+    var R = G.robot, cur = G.rob.hiveTargets();
+    if (!R.bestC) return;
+    if (cur.length === R.bestC.length) G.rob.setHives(E.reorder(R.bestC, E.matchOrder(cur, R.bestC, G.K)), !animate);
+    else G.rob.setHives(R.bestC, true);
+    if (animate) G.rob.pulseHives();
+  }
+
+  function robotDone(kind) {
     var R = G.robot;
-    if (!R || R.done) return;
-    if (R.kind === 'single') {
-      R.idx = R.km.hist.length - 1; R.fe = R.km.fe; R.bestF = R.km.sse;
-      G.rob.setHives(R.km.C, skip);
-    } else {
-      var last = R.steps[R.steps.length - 1];
-      R.i = R.steps.length - 1; R.fe = last.fe; R.bestF = last.best;
-      G.rob.setHives(E.reorder(last.bestC, E.matchOrder(G.rob.hiveTargets(), last.bestC, G.K)), skip);
-      G.rob.plans = [];
-    }
-    R.done = true;
-    if (R.bestF > G.ref * 1.01 && G.abc && !G.abc.done) {
-      coach('Robot durdu! Daha iyi bir yer göremiyor.', 'Buna local minimum denir. Arılar hâlâ arıyor...');
-      $('tagRobot').classList.add('stuck');
-    }
+    R.done = true; R.end = kind;
+    if (R.kind === 'multi') { showRobotBest(true); G.rob.plans = []; }
+    if (kind === 'hit') {
+      R.hitFE = R.fe;
+      setTag('tagRobot', 'hit', 'Hedefte · ' + f0(R.fe) + ' FE');
+      burstOver(G.rob);
+      Sfx.best();
+      if (beesRunning()) coach('Robot hedefte: ' + f0(R.fe) + ' FE.', 'Arılar hâlâ arıyor.');
+    } else if (kind === 'stuck') {
+      setTag('tagRobot', 'stuck', 'Takıldı · ' + f0(R.fe) + ' FE');
+      if (beesRunning()) coach('Robot takıldı.', 'k-means bir local minimum’a yakınsadı; bu başlangıçtan hedefe ulaşamaz.');
+    } else setTag('tagRobot', 'limit', 'FE sınırı doldu');
     maybeFinishRace();
   }
 
   function maybeFinishRace() {
-    if (!G.robot || !G.robot.done || !G.abc || !G.abc.done || G.sub === 'done') return;
+    var A = G.abc, R = G.robot;
+    if (!R || !R.done || !A || !(A.done || A.finished) || G.sub === 'done' || G.mode !== 'race') return;
+    if (!A.reported) return; // onAbcDone bu fonksiyonu yeniden çağırır
     setMode('race', 'done');
     Sfx.buzz(0);
     setActions([
-      { label: 'Tekrar yarış', icon: 'i-replay', onClick: function () { setMode('race', 'done'); runRace(); } },
-      { label: 'Sonucu göster', icon: 'i-flag', cls: 'btn', onClick: showRaceResult }
+      { label: 'Tekrar yarış', icon: 'i-flag', onClick: function () { runRace(); } },
+      { label: 'Sonucu göster', icon: 'i-next', cls: 'btn-primary', onClick: showRaceResult }
     ]);
     G.resultTimer = setTimeout(showRaceResult, 900);
   }
 
+  function raceOutcome() {
+    var b = G.abc.hitFE, r = G.robot.hitFE;
+    if (b && r) return b < r ? 'bees' : r < b ? 'robot' : 'tie';
+    if (b) return 'bees';
+    if (r) return 'robot';
+    var d = G.robot.bestF - G.abc.bestF;
+    if (Math.abs(d) <= 1e-3 * G.abc.bestF) return 'tie';
+    return d > 0 ? 'bees' : 'robot';
+  }
+
   function showRaceResult() {
     var R = G.robot, A = G.abc;
-    G.ref = Math.min(G.ref, R.bestF, A.bestF);
-    var rh = E.honey(G.ref, R.bestF), ah = E.honey(G.ref, A.bestF);
-    var tie = Math.abs(R.bestF - A.bestF) <= 1e-3 * A.bestF, beesWin = !tie && A.bestF < R.bestF;
-    var title = tie ? 'Berabere!' : beesWin ? 'Arılar kazandı!' : 'Robot kazandı!';
+    if (!R || !A) return;
+    var out = raceOutcome(), b = A.hitFE, r = R.hitFE, multi = R.kind === 'multi';
+    var title = out === 'tie' ? 'Berabere' : out === 'bees' ? 'Kazanan: arılar (ABC)' : 'Kazanan: robot (k-means)';
     var msg;
-    if (!G.fair) {
-      msg = beesWin ? 'Robot çok hızlıydı (' + f0(R.fe) + ' FE) ama kötü başlangıç yüzünden takıldı: local minimum. Arılar ' + f0(A.fe) + ' FE harcadı ve daha iyi planı buldu.' :
-        tie ? 'İkisi de en iyi planı buldu. Robot iyi bir yerden başladı; k-means’in sonucu başlangıca bağlı.' :
-          'Robot iyi başladı ve kazandı! Arılara daha çok FE vermeyi dene.';
-    } else {
-      msg = tie ? 'Aynı FE bütçesiyle k-means (multi-start, ' + f0(R.runs) + ' başlangıç) de en iyi planı buldu. İlk yarıştaki fark kötü başlangıçtan geliyordu; adil karşılaştırma böyle yapılır (Mernik vd. 2015). Bilim masasından FE bütçesini 400’e indirip tekrar dene: k-means önde biter.' :
-        beesWin ? 'Aynı FE bütçesinde arılar biraz daha iyi bir plan buldu.' :
-          'Aynı FE bütçesinde k-means multi-start daha iyi bir plan buldu. Bu kadar küçük bir bütçe ABC’ye yetmiyor; k-means++ ile yeniden başlamak çok ucuz.';
-    }
-    $('tagRobot').classList.toggle('win', !beesWin && !tie);
-    $('tagBees').classList.toggle('win', beesWin);
-    var html = '<h2>' + title + '</h2>' +
-      '<div class="vsjars"><div class="vj" id="vjRob"></div><div class="vj" id="vjBee"></div></div>' +
-      '<p class="msg">' + msg + '</p>' +
-      '<p class="sci">k-means: SSE <b>' + fse(R.bestF) + '</b> (' + f0(R.fe) + ' FE' + (R.kind === 'single' ? ', ' + R.km.moves + ' adım' : ', ' + f0(R.runs) + ' başlangıç') + ') · ABC: SSE <b>' + fse(A.bestF) + '</b> (' + f0(A.fe) + ' FE, ' + A.scouts + ' scout) · bilinen en iyi: ' + fse(G.ref) + '</p>' +
+    if (b && r) {
+      if (out === 'tie') msg = 'İkisi de hedefe ' + f0(b) + ' FE’de ulaştı.';
+      else if (out === 'robot') msg = (multi ? 'Takılınca yeniden başlayan k-means (k-means++)' : 'k-means') + ' hedefe ' + f0(r) + ' FE’de ulaştı; ABC’ye ' + f0(b) + ' FE gerekti. ' +
+        (multi ? 'Bu kolay veride, eşit FE ile ölçülünce k-means daha hızlı. Mernik vd. (2015) karşılaştırmanın böyle, FE sayılarak yapılmasını önerir.' : 'k-means hızlıdır ama sonucu başlangıca bağlıdır; Tuzak başlangıcıyla dene.');
+      else msg = 'ABC hedefe ' + f0(b) + ' FE’de ulaştı; k-means’e ' + f0(r) + ' FE gerekti.';
+    } else if (b) {
+      msg = R.end === 'stuck' ? 'k-means ' + f0(R.fe) + ' FE’de bir local minimum’a yakınsadı ve orada kaldı. ABC hedefe ' + f0(b) + ' FE’de ulaştı.' +
+        (multi ? '' : ' Yeniden başlatmayı açarsan k-means takıldığında baştan dener; o zaman karşılaştırma adil olur.') :
+        'k-means FE sınırı içinde hedefe ulaşamadı; ABC ' + f0(b) + ' FE’de ulaştı.';
+    } else if (r) msg = 'k-means hedefe ' + f0(r) + ' FE’de ulaştı; ABC FE sınırı içinde ulaşamadı.';
+    else msg = 'İki taraf da FE sınırı içinde hedefe ulaşamadı; daha düşük SSE ile bitiren önde sayılır.';
+    var robNote = r ? 'Hedefe ulaştı · SSE ' + fse(R.bestF) : R.end === 'stuck' ? 'Takıldı: local minimum · ' + f0(R.fe) + ' FE · SSE ' + fse(R.bestF) : 'FE sınırında durdu · SSE ' + fse(R.bestF);
+    if (multi) robNote += ' · ' + f0(R.runs) + ' başlangıç';
+    var beeNote = b ? 'Hedefe ulaştı · SSE ' + fse(A.bestF) + ' · ' + A.scouts + ' scout' : 'FE sınırında durdu · SSE ' + fse(A.bestF);
+    var rankB = out === 'tie' ? '1' : out === 'bees' ? '1' : '2', rankR = out === 'tie' ? '1' : out === 'robot' ? '1' : '2';
+    var html = '<p class="kicker">Yarış sonucu · hedef: SSE ≤ ' + fse(G.target) + ' (bilinen en iyinin %1 yakını)</p><h2>' + title + '</h2>' +
+      '<div class="podium">' +
+      personHTML(out !== 'robot' ? 'win' : '', 'i-bee', 'Arılar', 'ABC', rankB, b ? f0(b) : '—', b ? 'FE' : '', beeNote) +
+      personHTML(out !== 'bees' ? 'win' : '', 'i-robot', 'Robot', multi ? 'k-means, multi-start' : 'k-means', rankR, r ? f0(r) : '—', r ? 'FE' : '', robNote) +
+      '</div><p class="msg">' + msg + '</p>' +
       '<div class="row">' +
-      '<button class="btn btn-cream" id="rRe" type="button">' + icon('i-replay') + 'Tekrar yarış</button>' +
-      '<button class="btn btn-cream" id="rFair" type="button">' + icon('i-scale') + (G.fair ? 'Tek başlangıç' : 'Adil yarış (aynı FE)') + '</button>' +
-      '<button class="btn" id="rBack" type="button">Çayıra dön' + icon('i-next') + '</button>' +
+      '<button class="btn" id="rRe" type="button">' + icon('i-flag') + 'Tekrar yarış</button>' +
+      '<button class="btn" id="rFair" type="button">' + icon('i-replay') + (G.fair ? 'Yeniden başlatmayı kapat' : 'Yeniden başlatmayı aç') + '</button>' +
+      '<button class="btn btn-primary" id="rBack" type="button">Çayıra dön' + icon('i-next') + '</button>' +
       '</div>';
     openModal(html);
-    var j1 = makeJarCard($('vjRob'), 'Robot', 'k-means'), j2 = makeJarCard($('vjBee'), 'Arılar', 'ABC');
-    setTimeout(function () { j1.set(rh); j2.set(ah); }, 250);
-    if (beesWin) $('vjBee').classList.add('win'); else if (!tie) $('vjRob').classList.add('win');
-    if (beesWin || tie) { setTimeout(function () { M.burst(innerWidth / 2, innerHeight * 0.35, 90); Sfx.win(); }, 400); }
-    else Sfx.lose();
-    $('rRe').onclick = function () { Sfx.click(); closeModal(); setMode('race', 'done'); runRace(); };
-    $('rFair').onclick = function () { Sfx.click(); G.fair = !G.fair; $('cFair').checked = G.fair; closeModal(); setMode('race', 'done'); runRace(); };
-    $('rBack').onclick = function () { Sfx.click(); if (G.li === 'free') { startPlayFree(); } else startPlay(G.li); };
+    $('tagRobot').classList.toggle('win', out === 'robot');
+    $('tagBees').classList.toggle('win', out === 'bees');
+    if (out !== 'tie') Sfx.win();
+    $('rRe').onclick = function () { Sfx.click(); runRace(); };
+    $('rFair').onclick = function () { Sfx.click(); G.fair = !G.fair; $('cFair').checked = G.fair; runRace(); };
+    $('rBack').onclick = function () { Sfx.click(); if (G.li === 'free') startPlayFree(); else startPlay(G.li); };
     $('rRe').focus();
   }
 
   function resetTags() {
-    ['tagRobot', 'tagBees'].forEach(function (id) { $(id).classList.remove('win', 'stuck'); updateTag(id, 0, 0); });
+    ['tagRobot', 'tagBees'].forEach(function (id) { $(id).classList.remove('win'); setTag(id, '', ''); updateTag(id, 0, 0); });
+  }
+
+  function setTag(id, state, text) {
+    var el = $(id);
+    el.classList.remove('st-hit', 'st-stuck', 'st-limit');
+    if (state) el.classList.add('st-' + state);
+    el.querySelector('[data-k="state"]').textContent = text;
   }
 
   function updateTag(id, fe, honey) {
@@ -757,7 +812,7 @@
     el.querySelector('[data-k="honey"]').textContent = 'bal ' + Math.round(honey);
   }
 
-  /* ---- kendi çayırın */
+  /* ---- kendi verin */
   function startFree() {
     closeModal(); stopRun();
     var sc = new MW.Scene({ style: 'bee' });
@@ -766,19 +821,19 @@
     G.P = E.makePoints([]);
     sc.setData(G.P, G.free.K, null, G.t);
     G.scenes = [sc]; G.main = sc; G.rob = null;
-    G.li = 'free'; G.level = { id: 'free', name: 'Kendi çayırın', K: G.free.K };
+    G.li = 'free'; G.level = { id: 'free', name: 'Kendi verin', K: G.free.K };
     setMode('free', 'draw');
     layout(true);
     updateLevelChip();
-    coach('Çayıra dokun, çiçek ek!', 'Parmağını sürükleyerek de ekebilirsin. Sonra kovan sayısını seç.');
+    coach('Çayıra dokunarak çiçek ekle.', 'Birbirinden ayrı birkaç grup oluştur; sonra kovan sayısını seçip Bitti’ye bas.');
     freeActions();
     labReset();
   }
 
   function freeActions() {
     var k = document.createElement('div');
-    k.className = 'kpick glass';
-    k.innerHTML = '<button class="btn btn-sm btn-cream" type="button" aria-label="Bir kovan eksilt">−</button><b>' + icon('i-hive') + '<span>' + G.free.K + '</span></b><button class="btn btn-sm btn-cream" type="button" aria-label="Bir kovan ekle">+</button>';
+    k.className = 'kpick panel';
+    k.innerHTML = '<button class="btn btn-sm" type="button" aria-label="Bir kovan eksilt">−</button><b>' + icon('i-hive') + '<span>' + G.free.K + '</span></b><button class="btn btn-sm" type="button" aria-label="Bir kovan ekle">+</button>';
     var bs = k.querySelectorAll('button');
     bs[0].onclick = function () { Sfx.click(); G.free.K = Math.max(2, G.free.K - 1); k.querySelector('b span').textContent = G.free.K; };
     bs[1].onclick = function () { Sfx.click(); G.free.K = Math.min(6, G.free.K + 1); k.querySelector('b span').textContent = G.free.K; };
@@ -786,7 +841,7 @@
       { node: k },
       { label: 'Rastgele', icon: 'i-dice', onClick: randomMeadow },
       { label: 'Temizle', icon: 'i-broom', onClick: function () { G.free.flat = []; refreshFree(); } },
-      { label: 'Bitti', icon: 'i-check', cls: 'btn-green', onClick: freeDone }
+      { label: 'Bitti', icon: 'i-check', cls: 'btn-primary', onClick: freeDone }
     ]);
   }
 
@@ -796,8 +851,7 @@
     var wx = sc.wx(sx), wy = sc.wy(sy);
     for (var i = 0; i < count && G.free.flat.length < 1000; i++) {
       var r = Math.sqrt(-2 * Math.log(Math.random() + 1e-9)) * (spread || 0.32), a = Math.random() * Math.PI * 2;
-      var x = clamp(wx + Math.cos(a) * r, w.xmin, w.xmax), y = clamp(wy + Math.sin(a) * r, w.ymin, w.ymax);
-      G.free.flat.push(x, y);
+      G.free.flat.push(clamp(wx + Math.cos(a) * r, w.xmin, w.xmax), clamp(wy + Math.sin(a) * r, w.ymin, w.ymax));
     }
     refreshFree();
   }
@@ -810,7 +864,7 @@
 
   function randomMeadow() {
     var r = E.makeRng((Math.random() * 1e9) >>> 0), K = 3 + r.int(3), spec = [], guard = 0;
-    while (spec.length < K && guard++ < 500) { // bahçeler birbirinden ayrık dursun
+    while (spec.length < K && guard++ < 500) { // gruplar birbirinden ayrık dursun
       var c = { x: 2 + r() * 12, y: 1.8 + r() * 6.4, sd: 0.4 + r() * 0.5, n: 20 + r.int(30) };
       if (spec.every(function (o) { return Math.hypot(o.x - c.x, o.y - c.y) > 3.6; })) spec.push(c);
     }
@@ -827,10 +881,10 @@
 
   function freeDone() {
     var n = G.free.flat.length / 2, K = G.free.K;
-    if (n < Math.max(12, K * 4)) { toast('Biraz daha çiçek ek!'); return; }
+    if (n < Math.max(12, K * 4)) { toast('Biraz daha çiçek ekle.'); return; }
     var flat = G.free.flat.slice(), world = G.main.world;
     G.freeLevel = {
-      id: 'free', name: 'Kendi çayırın', K: K, maxFE: Math.max(3000, 2000 * K), trap: null, world: world,
+      id: 'free', name: 'Kendi verin', K: K, maxFE: Math.max(3000, 2000 * K), trap: null, world: world,
       make: function () { return E.makePoints(flat); }
     };
     startPlayFree();
@@ -841,8 +895,7 @@
     var L = G.freeLevel;
     G.li = 'free'; G.level = L; G.K = L.K;
     G.P = L.make();
-    var ref = E.reference(G.P, G.K, 60, 7);
-    G.ref = ref.sse; G.refC = ref.C;
+    setReference(G.P, G.K);
     var sc = G.main && G.main.world && G.mode === 'free' ? G.main : new MW.Scene({ style: 'bee' });
     if (sc !== G.main) { sc.world = L.world; sc.setData(G.P, G.K, null, G.t); }
     sc.K = G.K;
@@ -863,13 +916,13 @@
       if (d < bd) { bd = d; best = k; }
     }
     var el = $('hand');
-    el.style.setProperty('--x0', (sc.sx(h.x) - 26) + 'px'); el.style.setProperty('--y0', (sc.sy(h.y) - 14) + 'px');
-    el.style.setProperty('--x1', (sc.sx(G.refC[2 * best]) - 26) + 'px'); el.style.setProperty('--y1', (sc.sy(G.refC[2 * best + 1]) - 8) + 'px');
+    el.style.setProperty('--x0', (sc.sx(h.x) - 24) + 'px'); el.style.setProperty('--y0', (sc.sy(h.y) - 8) + 'px');
+    el.style.setProperty('--x1', (sc.sx(G.refC[2 * best]) - 24) + 'px'); el.style.setProperty('--y1', (sc.sy(G.refC[2 * best + 1]) - 8) + 'px');
     el.classList.add('show');
   }
   function hideHand() { $('hand').classList.remove('show'); }
 
-  /* ------------------------------------------------------------------ modallar */
+  /* ------------------------------------------------------------------ pencereler */
   var lastFocus = null;
   function openModal(html) {
     lastFocus = document.activeElement;
@@ -883,28 +936,27 @@
   }
 
   function showHow() {
-    var jarIco = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 5h10M8 5v2c-2 1-3 3-3 5v6c0 1.5 1 2.5 2.5 2.5h9c1.5 0 2.5-1 2.5-2.5v-6c0-2-1-4-3-5V5" fill="#FFC53A" stroke="#8F4F00" stroke-width="1.6" stroke-linejoin="round"/></svg>';
-    var html = '<h2>Nasıl oynanır?</h2><div class="howto">' +
-      '<div class="hc">' + icon('i-flower') + '<div><b>Çiçekler</b><span>Her çiçek bir veri noktası. Aynı renkteki çiçekler aynı kovana polen taşır.</span></div></div>' +
-      '<div class="hc">' + icon('i-hive') + '<div><b>Kovanlar</b><span>Kovanlar küme merkezleri. Onları sürükleyip çiçek bahçelerinin ortasına koy.</span></div></div>' +
-      '<div class="hc">' + jarIco + '<div><b>Bal</b><span>Arılar ne kadar az uçarsa o kadar çok bal yapar. Toplam karesel uçuş yolu, kümelemedeki SSE’dir.</span></div></div>' +
-      '<div class="hc">' + icon('i-bee') + '<div><b>Arılar (ABC)</b><span>Employed bee kendi planını biraz değiştirir, onlooker bee iyi planlara gider, scout bee tükenen planı bırakıp yenisini arar.</span></div></div>' +
-      '<div class="hc">' + icon('i-robot') + '<div><b>Robot (k-means)</b><span>Hızlıdır ama kötü başlarsa takılır. Buna local minimum denir.</span></div></div>' +
-      '<div class="hc">' + icon('i-lab') + '<div><b>Bilim masası</b><span>Sağ üstteki Bilim düğmesi ABC’nin içini açar: FE sayacı, food source’lar, roulette wheel ve yakınsama grafiği.</span></div></div>' +
-      '</div><div class="row"><button class="btn" id="hOk" type="button">' + icon('i-check') + 'Anladım</button></div>';
+    var row = function (ico, t, s) { return '<div class="hc">' + icon(ico) + '<div><b>' + t + '</b><span>' + s + '</span></div></div>'; };
+    var html = '<p class="kicker">Nasıl çalışır</p><h2>Çayır, kovanlar ve bal</h2><div class="howto">' +
+      row('i-flower', 'Çiçekler', 'Her çiçek bir veri noktası. Aynı renkteki çiçekler aynı kovana polen taşır.') +
+      row('i-hive', 'Kovanlar', 'Kovanlar küme merkezleri. Sürükleyip çiçek gruplarının ortasına yerleştir.') +
+      row('i-gauge', 'Bal', 'Arılar ne kadar az uçarsa o kadar çok bal yapar. Toplam karesel uçuş yolu kümelemedeki SSE’dir; 100 bal, bilinen en iyi çözüm demektir.') +
+      row('i-bee', 'Arılar (ABC)', 'Employed bee kendi planını biraz değiştirir, onlooker bee iyi planlara gider, scout bee tükenen planı bırakıp yenisini arar.') +
+      row('i-robot', 'Robot (k-means)', 'Her adımda kovanları kendi çiçeklerinin ortasına taşır. Hızlıdır ama kötü başlarsa takılır: local minimum.') +
+      row('i-flag', 'Yarış kuralı', 'İki taraf aynı FE saatiyle ilerler. 100 bala daha az FE ile ulaşan kazanır; FE sınırı yalnızca süre sınırıdır.') +
+      '</div><div class="row"><button class="btn btn-primary" id="hOk" type="button">' + icon('i-check') + 'Anladım</button></div>';
     openModal(html);
     $('hOk').onclick = function () { Sfx.click(); closeModal(); };
     $('hOk').focus();
   }
 
   /* ------------------------------------------------------------------ bilim masası */
-  var LAB = { lines: [], flash: [], kind: [], pick: -1, lastDraw: 0, lastEv: null, dirty: true };
+  var LAB = { lines: [], flash: [], kind: [], pick: -1, lastDraw: 0, lastEv: null };
 
   function labReset() {
     LAB.lines = []; LAB.flash = []; LAB.kind = []; LAB.pick = -1; LAB.lastEv = null;
     $('narr').innerHTML = '<p>' + (G.mode === 'race' ? 'Yarış başlayınca arıların her fitness evaluation’ı (FE) burada yazılır.' : 'Arıları çağırınca her fitness evaluation (FE) burada yazılır.') + '</p>';
     setPhase('');
-    LAB.dirty = true;
   }
 
   function labFlash(i, kind) { LAB.flash[i] = 1; LAB.kind[i] = kind; if (kind === 'onlooker') LAB.pick = i; }
@@ -912,13 +964,13 @@
   function describe(ev) {
     var A = G.abc;
     if (ev.type === 'init') return '<b>Initialization</b>: kaynak ' + (ev.i + 1) + ' rastgele kuruldu. SSE = ' + fse(ev.fNew) + '.' + (ev.newBest ? ' <b class="ok">Şimdilik en iyisi.</b>' : '');
-    if (ev.type === 'scout') return '<b class="sc">Scout bee</b>: kaynak ' + (ev.i + 1) + ', ' + ev.trialBefore + ' denemedir iyileşmiyordu (limit = ' + A.limit + '). Terk edildi, yerine rastgele kaynak geldi: SSE = ' + fse(ev.fNew) + '.' + (ev.newBest ? ' <b class="ok">Yeni en iyi!</b>' : '');
+    if (ev.type === 'scout') return '<b class="sc">Scout bee</b>: kaynak ' + (ev.i + 1) + ', ' + ev.trialBefore + ' denemedir iyileşmiyordu (limit = ' + A.limit + '). Terk edildi, yerine rastgele kaynak geldi: SSE = ' + fse(ev.fNew) + '.' + (ev.newBest ? ' <b class="ok">Yeni en iyi.</b>' : '');
     var who = ev.type === 'employed' ? '<b>Employed bee ' + (ev.i + 1) + '</b>: kaynak ' + (ev.i + 1) :
       '<b>Onlooker bee ' + (ev.bee + 1) + '</b>: roulette wheel ile kaynak ' + (ev.i + 1) + ' seçildi (p = ' + f3(ev.p) + ')';
     return who + ', kovan ' + (ev.center + 1) + ', ' + (ev.axis ? 'y' : 'x') + ' koordinatı (partner: kaynak ' + (ev.k + 1) + ', φ = ' + f2(ev.phi) + '). SSE ' +
       fse(ev.fOld) + ' → ' + fse(ev.fNew) + ': ' +
       (ev.accepted ? '<b class="ok">kabul</b> (greedy selection), trial = 0.' : '<b class="no">ret</b>, trial = ' + ev.trial + '.') +
-      (ev.newBest ? ' <b class="ok">Yeni en iyi!</b>' : '');
+      (ev.newBest ? ' <b class="ok">Yeni en iyi.</b>' : '');
   }
 
   function labEvent(ev, mode) {
@@ -933,6 +985,7 @@
   }
 
   function renderNarr() {
+    if (!LAB.lines.length) return;
     $('narr').innerHTML = LAB.lines.map(function (l, i) { return '<p class="' + (i ? 'old' : '') + '">' + l + '</p>'; }).join('');
   }
 
@@ -943,8 +996,8 @@
     Array.prototype.forEach.call(document.querySelectorAll('#phases span'), function (s) { s.classList.toggle('on', s.getAttribute('data-ph') === ph); });
   }
 
-  function fitCanvas(cv, h) {
-    var dpr = Math.min(2, devicePixelRatio || 1), w = cv.clientWidth || 360, hh = h || Math.round(w * cv.height / cv.width);
+  function fitCanvas(cv) {
+    var dpr = Math.min(2, devicePixelRatio || 1), w = cv.clientWidth || 360, hh = Math.round(w * (cv._ratio || (cv._ratio = cv.height / cv.width)));
     if (cv._w !== w || cv._dpr !== dpr) {
       cv._w = w; cv._dpr = dpr; cv._h = hh;
       cv.width = Math.round(w * dpr); cv.height = Math.round(hh * dpr);
@@ -957,8 +1010,7 @@
   }
 
   function labTick(dt) {
-    var i;
-    for (i = 0; i < LAB.flash.length; i++) if (LAB.flash[i] > 0) LAB.flash[i] = Math.max(0, LAB.flash[i] - dt * 2.2);
+    for (var i = 0; i < LAB.flash.length; i++) if (LAB.flash[i] > 0) LAB.flash[i] = Math.max(0, LAB.flash[i] - dt * 2.2);
     if (!G.labOpen) return;
     LAB.lastDraw += dt;
     if (LAB.lastDraw < 1 / 20) return;
@@ -970,14 +1022,14 @@
     $('stScout').textContent = A ? f0(A.scouts) : '0';
     var max = A ? A.maxFE : G.params.maxFE;
     $('feFill').style.width = (A ? 100 * A.fe / A.maxFE : 0) + '%';
-    $('feTxt').textContent = f0(A ? A.fe : 0) + ' / ' + f0(max) + ' FE';
+    $('feTxt').textContent = (A && A.finished ? 'hedefte · ' : '') + f0(A ? A.fe : 0) + ' / ' + f0(max) + ' FE';
     $('snLbl').textContent = A ? A.SN : G.params.SN;
     if (A && (G.speed === 'fast' || G.speed === 'auto') && LAB.lastEv && !G.slow) {
       LAB.lines = [describe(LAB.lastEv)];
       renderNarr();
-      setPhase(A.done ? '' : LAB.lastEv.type);
+      setPhase(A.done || A.finished ? '' : LAB.lastEv.type);
     }
-    if (A && A.done) setPhase('');
+    if (A && (A.done || A.finished)) setPhase('');
     drawComb(A); drawWheel(A); drawChart(A);
   }
 
@@ -986,14 +1038,14 @@
     var c = fitCanvas($('cvComb')), g = c.g, W = c.w, H = c.h;
     combCells = [];
     if (!A || !A.foods[0]) {
-      g.fillStyle = '#A88A63'; g.font = '700 14px Nunito, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
+      g.fillStyle = '#8A8478'; g.font = '500 13px "Libre Franklin", sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
       g.fillText('Arılar çalışınca petekler dolar.', W / 2, H / 2);
       return;
     }
     var SN = A.SN, cols = SN <= 10 ? 5 : SN <= 21 ? 7 : 10, rows = Math.ceil(SN / cols);
     var r = Math.min(W / (cols * 1.78 + 1.1), H / (rows * 1.56 + 0.7)), ox = (W - (cols * 1.73 * r + 0.87 * r)) / 2 + 0.87 * r, oy = (H - (rows - 1) * 1.5 * r) / 2;
-    var bestI = 0;
-    for (var i = 1; i < SN; i++) if (A.fv[i] < A.fv[bestI]) bestI = i;
+    var bestI = 0, i;
+    for (i = 1; i < SN; i++) if (A.fv[i] < A.fv[bestI]) bestI = i;
     for (i = 0; i < SN; i++) {
       var row = Math.floor(i / cols), col = i % cols;
       var x = ox + col * 1.73 * r + (row % 2 ? 0.87 * r : 0), y = oy + row * 1.5 * r, rr = r * 0.9;
@@ -1001,87 +1053,84 @@
       if (!A.foods[i]) continue;
       var level = clamp(A.bestF / A.fv[i], 0, 1), fl = LAB.flash[i] || 0;
       if (fl > 0) {
-        var kc = LAB.kind[i] === 'scout' ? '255,90,50' : LAB.kind[i] === 'onlooker' ? '60,160,255' : '255,190,30';
-        g.fillStyle = 'rgba(' + kc + ',' + (0.45 * fl) + ')';
-        g.beginPath(); MW.hexPath(g, x, y, rr * 1.32, Math.PI / 6); g.fill();
+        var kc = LAB.kind[i] === 'scout' ? '180,35,44' : LAB.kind[i] === 'onlooker' ? '34,87,159' : '242,176,30';
+        g.fillStyle = 'rgba(' + kc + ',' + (0.35 * fl) + ')';
+        g.beginPath(); MW.hexPath(g, x, y, rr * 1.3, Math.PI / 6); g.fill();
       }
       g.save();
       g.beginPath(); MW.hexPath(g, x, y, rr, Math.PI / 6);
-      g.fillStyle = '#FFF4D6'; g.fill();
+      g.fillStyle = '#F3F0E8'; g.fill();
       g.clip();
-      var hg = g.createLinearGradient(0, y - rr, 0, y + rr);
-      hg.addColorStop(0, '#FFD24A'); hg.addColorStop(1, '#F08C00');
-      g.fillStyle = hg;
+      g.fillStyle = '#FFD25E';
       g.fillRect(x - rr, y + rr - 2 * rr * level, 2 * rr, 2 * rr * level);
       g.restore();
       g.beginPath(); MW.hexPath(g, x, y, rr, Math.PI / 6);
-      g.strokeStyle = G.focus === i ? '#1C8BFF' : '#C98500'; g.lineWidth = G.focus === i ? 3 : 1.5; g.stroke();
+      g.strokeStyle = G.focus === i ? '#22579F' : '#121212'; g.lineWidth = G.focus === i ? 2.5 : 1; g.stroke();
       var tf = clamp(A.trial[i] / A.limit, 0, 1);
       if (tf > 0) {
-        g.strokeStyle = tf > 0.8 ? '#E8384F' : tf > 0.5 ? '#FF9A1F' : '#7BC043'; g.lineWidth = 3; g.lineCap = 'round';
+        g.strokeStyle = tf > 0.8 ? '#B4232C' : tf > 0.5 ? '#C77700' : '#2E7D4F'; g.lineWidth = 2.5; g.lineCap = 'round';
         g.beginPath(); g.arc(x, y, rr * 1.12, -Math.PI / 2, -Math.PI / 2 + tf * Math.PI * 2); g.stroke();
       }
-      g.fillStyle = level > 0.55 ? '#5A2E00' : '#8F6A3A';
-      g.font = '700 ' + Math.round(rr * 0.62) + 'px Fredoka, Nunito, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
+      g.fillStyle = '#121212';
+      g.font = '600 ' + Math.round(rr * 0.55) + 'px "JetBrains Mono", monospace'; g.textAlign = 'center'; g.textBaseline = 'middle';
       g.fillText(i + 1, x, y + 1);
-      if (i === bestI) { g.font = Math.round(rr * 0.6) + 'px sans-serif'; g.fillText('★', x + rr * 0.72, y - rr * 0.72); }
+      if (i === bestI) { g.fillStyle = '#121212'; g.beginPath(); g.arc(x + rr * 0.7, y - rr * 0.72, 3, 0, Math.PI * 2); g.fill(); }
     }
   }
 
   function drawWheel(A) {
     var c = fitCanvas($('cvWheel')), g = c.g, W = c.w, H = c.h, cx = W / 2, cy = H / 2, R = Math.min(W, H) / 2 - 10;
     if (!A || !A.foods[A.SN - 1]) {
-      g.strokeStyle = '#EBD9B0'; g.lineWidth = 16; g.beginPath(); g.arc(cx, cy, R - 10, 0, Math.PI * 2); g.stroke();
+      g.strokeStyle = '#E9E4D8'; g.lineWidth = 16; g.beginPath(); g.arc(cx, cy, R - 10, 0, Math.PI * 2); g.stroke();
       return;
     }
     var a0 = -Math.PI / 2;
     for (var i = 0; i < A.SN; i++) {
-      var a1 = a0 + A.prob[i] * Math.PI * 2, mid = (a0 + a1) / 2, pick = i === LAB.pick, off = pick ? 6 : 0;
+      var a1 = a0 + A.prob[i] * Math.PI * 2, mid = (a0 + a1) / 2, pick = i === LAB.pick, off = pick ? 5 : 0;
       g.beginPath();
       g.moveTo(cx + Math.cos(mid) * off, cy + Math.sin(mid) * off);
       g.arc(cx + Math.cos(mid) * off, cy + Math.sin(mid) * off, R, a0, a1);
       g.closePath();
-      g.fillStyle = pick ? '#3CA2FF' : (i % 2 ? '#FFC94A' : '#FFE08A');
+      g.fillStyle = pick ? '#22579F' : (i % 2 ? '#FFD25E' : '#FFE9A8');
       g.fill(); g.strokeStyle = '#fff'; g.lineWidth = 1.5; g.stroke();
       if (A.prob[i] > 0.07) {
-        g.fillStyle = pick ? '#fff' : '#7A4A00'; g.font = '700 11px Nunito, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
+        g.fillStyle = pick ? '#fff' : '#121212'; g.font = '600 10.5px "JetBrains Mono", monospace'; g.textAlign = 'center'; g.textBaseline = 'middle';
         g.fillText(i + 1, cx + Math.cos(mid) * (R * 0.74 + off), cy + Math.sin(mid) * (R * 0.74 + off));
       }
       a0 = a1;
     }
-    g.fillStyle = '#FFFDF6'; g.beginPath(); g.arc(cx, cy, R * 0.42, 0, Math.PI * 2); g.fill();
-    g.fillStyle = '#7A5A33'; g.font = '700 12px Nunito, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
+    g.fillStyle = '#fff'; g.beginPath(); g.arc(cx, cy, R * 0.42, 0, Math.PI * 2); g.fill();
+    g.fillStyle = '#57534B'; g.font = '600 11.5px "Libre Franklin", sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
     g.fillText(LAB.pick >= 0 ? 'kaynak ' + (LAB.pick + 1) : 'p_i', cx, cy);
   }
 
   function drawChart(A) {
     var c = fitCanvas($('cvChart')), g = c.g, W = c.w, H = c.h, L = 46, Rm = 12, T = 12, B = 26;
-    var maxFE = A ? A.maxFE : G.params.maxFE;
-    var series = [];
-    if (A && A.curve.length) series.push({ pts: A.curve, end: A.fe, col: '#F08C00', w: 3 });
-    if (G.robot && G.robot.curve && G.robot.curve.length) {
-      var rc = G.robot.curve.filter(function (p) { return p[0] <= Math.max(1, G.robot.fe); });
-      if (rc.length) series.push({ pts: rc, end: Math.max(G.robot.fe, G.robot.done ? maxFE : 0), col: '#6E8299', w: 2.5 });
-    }
-    var ymin = isFinite(G.ref) && G.ref > 0 ? G.ref : 1, ymax = ymin * 2;
+    var maxFE = A ? A.maxFE : G.params.maxFE, series = [], R = G.robot;
+    var now = Math.max(1, G.clock || (A ? A.fe : 1));
+    if (A && A.curve.length) series.push({ pts: A.curve, end: A.finished ? A.hitFE : Math.max(A.fe, 1), col: '#C77700', w: 2.6, hit: A.hitFE });
+    if (R && R.curve.length) series.push({ pts: R.curve, end: R.done ? (R.hitFE || Math.max(R.fe, now)) : R.fe, col: '#22579F', w: 2.2, hit: R.hitFE });
+    var tgt = isFinite(G.target) && G.target > 0 ? G.target : 1;
+    var ymin = tgt / TARGET, ymax = ymin * 2;
     series.forEach(function (s) { s.pts.forEach(function (p) { ymax = Math.max(ymax, p[1]); ymin = Math.min(ymin, p[1]); }); });
-    ymin = Math.max(ymin, 1e-6); ymax = Math.max(ymax, ymin * 1.5);
-    var lx0 = 0, lx1 = Math.log10(maxFE), ly0 = Math.log10(ymin * 0.92), ly1 = Math.log10(ymax * 1.05);
-    function X(fe) { return L + (W - L - Rm) * (Math.log10(Math.max(1, fe)) - lx0) / (lx1 - lx0); }
+    ymin = Math.max(ymin * 0.92, 1e-6); ymax = Math.max(ymax * 1.05, ymin * 1.5);
+    var lx1 = Math.log10(Math.max(10, maxFE)), ly0 = Math.log10(ymin), ly1 = Math.log10(ymax);
+    function X(fe) { return L + (W - L - Rm) * Math.log10(Math.max(1, fe)) / lx1; }
     function Y(v) { return T + (H - T - B) * (1 - (Math.log10(v) - ly0) / (ly1 - ly0)); }
-    g.strokeStyle = '#EAD9B4'; g.lineWidth = 1; g.fillStyle = '#A88A63'; g.font = '700 10.5px Nunito, sans-serif';
+    g.strokeStyle = '#ECE8DE'; g.lineWidth = 1; g.fillStyle = '#8A8478'; g.font = '500 10px "JetBrains Mono", monospace';
     g.textAlign = 'center'; g.textBaseline = 'top';
     [1, 10, 100, 1000, 10000].forEach(function (v) {
       if (v > maxFE) return;
       var x = X(v); g.beginPath(); g.moveTo(x, T); g.lineTo(x, H - B); g.stroke(); g.fillText(f0(v), x, H - B + 5);
     });
     g.textAlign = 'right'; g.textBaseline = 'middle';
-    var ticks = niceLogTicks(ymin * 0.92, ymax * 1.05);
-    ticks.forEach(function (v) { var y = Y(v); g.beginPath(); g.moveTo(L, y); g.lineTo(W - Rm, y); g.stroke(); g.fillText(f0(v), L - 6, y); });
+    niceLogTicks(ymin, ymax).forEach(function (v) { var y = Y(v); g.beginPath(); g.moveTo(L, y); g.lineTo(W - Rm, y); g.stroke(); g.fillText(f0(v), L - 6, y); });
     g.textAlign = 'right'; g.textBaseline = 'bottom'; g.fillText('FE', W - Rm, H - B - 2);
-    if (isFinite(G.ref)) {
-      g.setLineDash([5, 4]); g.strokeStyle = '#1F9A45'; g.lineWidth = 1.5;
-      g.beginPath(); g.moveTo(L, Y(G.ref)); g.lineTo(W - Rm, Y(G.ref)); g.stroke(); g.setLineDash([]);
+    if (isFinite(G.target)) {
+      g.setLineDash([5, 4]); g.strokeStyle = '#121212'; g.lineWidth = 1.2;
+      g.beginPath(); g.moveTo(L, Y(tgt)); g.lineTo(W - Rm, Y(tgt)); g.stroke(); g.setLineDash([]);
+      g.fillStyle = '#121212'; g.textAlign = 'left'; g.textBaseline = 'bottom'; g.font = '600 10px "Libre Franklin", sans-serif';
+      g.fillText('hedef', L + 4, Y(tgt) - 2);
     }
     series.forEach(function (s) {
       g.strokeStyle = s.col; g.lineWidth = s.w; g.lineJoin = 'round';
@@ -1092,14 +1141,18 @@
       }
       g.lineTo(X(Math.max(s.end, s.pts[s.pts.length - 1][0])), Y(s.pts[s.pts.length - 1][1]));
       g.stroke();
+      if (s.hit) {
+        g.fillStyle = s.col; g.strokeStyle = '#fff'; g.lineWidth = 2;
+        g.beginPath(); g.arc(X(s.hit), Y(Math.min(s.pts[s.pts.length - 1][1], tgt)), 5, 0, Math.PI * 2); g.fill(); g.stroke();
+      }
     });
+    g.textAlign = 'left'; g.textBaseline = 'top'; g.font = '600 10.5px "Libre Franklin", sans-serif';
     if (!series.length) {
-      g.fillStyle = '#A88A63'; g.font = '700 13px Nunito, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
+      g.fillStyle = '#8A8478'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.font = '500 13px "Libre Franklin", sans-serif';
       g.fillText('Henüz veri yok', (L + W) / 2, H / 2 - 6);
     } else {
-      g.textAlign = 'left'; g.textBaseline = 'top'; g.font = '800 11px Nunito, sans-serif';
-      g.fillStyle = '#F08C00'; g.fillText('ABC', L + 8, T + 2);
-      if (series.length > 1) { g.fillStyle = '#6E8299'; g.fillText('k-means', L + 40, T + 2); }
+      g.fillStyle = '#C77700'; g.fillText('ABC', W - Rm - 70, T + 2);
+      if (R && R.curve.length) { g.fillStyle = '#22579F'; g.fillText('k-means', W - Rm - 40, T + 2); }
     }
   }
 
@@ -1122,7 +1175,7 @@
   function focusPlan(i) {
     G.focus = i;
     if (G.abcScene) G.abcScene.focus = i;
-    if (i >= 0) toast('Kaynak ' + (i + 1) + ' çayırda parlıyor.');
+    if (i >= 0) toast('Kaynak ' + (i + 1) + ' çayırda öne çıktı.');
   }
 
   function toggleLab(open) {
@@ -1154,17 +1207,13 @@
     G.params.SN = +$('rSN').value; G.params.limit = +$('rLim').value; G.params.maxFE = +$('rFE').value;
     G.fair = $('cFair').checked;
     closeModal();
-    if (G.mode === 'race' && G.sub !== 'setup') { setMode('race', 'done'); runRace(); return; }
+    if (G.mode === 'race' && G.sub === 'setup') { raceSetupActions(); toast('Ayarlar kaydedildi.'); return; }
+    if (G.mode === 'race') { runRace(); return; }
     if ((G.mode === 'play' || G.mode === 'free') && (G.sub === 'bees' || G.sub === 'done')) { rerunBees(); return; }
     toast('Ayarlar kaydedildi. Bir sonraki çalıştırmada kullanılacak.');
   }
 
   /* ------------------------------------------------------------------ giriş (fare, dokunma, klavye) */
-  function sceneAt(x, y) {
-    for (var i = 0; i < G.scenes.length; i++) if (G.scenes[i].contains(x, y)) return G.scenes[i];
-    return null;
-  }
-
   canvas.addEventListener('pointerdown', function (e) {
     var x = e.clientX, y = e.clientY, k;
     if ((G.mode === 'play' || G.mode === 'free') && G.sub === 'try') {
@@ -1178,7 +1227,7 @@
         plant(x, y, 7);
         G.paint = { x: x, y: y };
         canvas.setPointerCapture(e.pointerId);
-        if (G.free.flat.length === 14) coach('Güzel! Biraz daha ekle.', 'Birbirinden uzak birkaç çiçek bahçesi yap.');
+        if (G.free.flat.length === 14) coach('Güzel. Birkaç grup daha ekle.', 'Gruplar birbirinden uzak olursa kümeler daha net olur.');
       }
     } else if (G.abcScene && G.abcScene.plans.length && G.labOpen) {
       var sc = G.abcScene, bi = -1, bd = 18 * 18;
@@ -1208,7 +1257,7 @@
     var x = e.clientX, y = e.clientY;
     if (G.drag) {
       var d = G.drag, sc = d.sc, r = sc.rect, h = sc.hives[d.k];
-      x = clamp(x, r.x + 12, r.x + r.w - 12); y = clamp(y, r.y + 30, r.y + r.h - 12);
+      x = clamp(x, r.x + 12, r.x + r.w - 12); y = clamp(y, r.y + 16, r.y + r.h - 12);
       h.tx = sc.wx(x) - d.ox; h.ty = sc.wy(y) - d.oy;
       if (sc === G.main && G.sub === 'try') { G.player = sc.hiveTargets(); updatePlayerHoney(false); }
       else if (sc === G.rob) updateTag('tagRobot', 0, E.honey(G.ref, E.sse(G.P, sc.hiveTargets(), G.K)));
@@ -1247,9 +1296,9 @@
       e.preventDefault();
       if ((G.mode === 'play' || G.mode === 'free') && G.sub === 'try') callBees();
       else if (G.mode === 'race' && G.sub === 'setup') runRace();
-      else if (G.mode === 'home') startPlay(0);
+      else if (G.mode === 'home') goLevels();
     } else if (e.key === 's' || e.key === 'S' || e.key === 'ArrowRight') {
-      if (G.abc && !G.abc.done) { if (G.speed !== 'step') setSpeed('step'); G.stepReq = true; }
+      if (beesRunning()) { if (G.speed !== 'step') setSpeed('step'); G.stepReq = true; }
     } else if (e.key === 'b' || e.key === 'B') toggleLab();
   });
 
@@ -1265,7 +1314,7 @@
   $('bLab').onclick = function () { Sfx.click(); toggleLab(); };
   $('bLabClose').onclick = function () { toggleLab(false); };
   $('bStep').onclick = function () {
-    if (!G.abc || G.abc.done) { toast('Önce arıları çağır.'); return; }
+    if (!beesRunning()) { toast('Önce arıları çağır.'); return; }
     if (G.speed !== 'step') setSpeed('step');
     G.stepReq = true;
   };
@@ -1275,7 +1324,7 @@
   $('rSN').oninput = function () { $('oSN').textContent = this.value; };
   $('rLim').oninput = function () { $('oLim').textContent = this.value; };
   $('rFE').oninput = function () { $('oFE').textContent = f0(+this.value); };
-  $('cFair').onchange = function () { G.fair = this.checked; };
+  $('cFair').onchange = function () { G.fair = this.checked; if (G.mode === 'race' && G.sub === 'setup') raceSetupActions(); };
   $('bApply').onclick = function () { Sfx.click(); applyParams(); };
   $('modal').addEventListener('click', function (e) { if (e.target === this) closeModal(); });
 
@@ -1304,8 +1353,7 @@
 
   function tick(dt) {
     G.t += dt;
-    if (G.abc) driveABC(dt);
-    if (G.robot) driveRobot(dt);
+    drive(dt);
     if (G.demoRestart && G.t > G.demoRestart && G.mode !== 'play' && G.mode !== 'race' && G.mode !== 'free') {
       G.demoRestart = 0;
       homeDemo(G.main);
@@ -1318,11 +1366,11 @@
   }
 
   function hudTick() {
-    var A = G.abc, running = A && !A.done && G.abcKind !== 'demo';
+    var A = G.abc, running = beesRunning() && G.abcKind !== 'demo';
     Sfx.buzz(running ? 1 : 0);
     if (!A || G.abcKind === 'demo') return;
     var h = A.bestF < Infinity ? E.honey(G.ref, A.bestF) : 0;
-    if (G.abcKind === 'play') jarMain.set(h);
+    if (G.abcKind === 'play' && G.sub === 'bees') meter.set(h, 'FE ' + f0(A.fe));
     if (G.mode === 'race') {
       updateTag('tagBees', A.fe, h);
       if (G.robot) updateTag('tagRobot', G.robot.fe, E.honey(G.ref, G.robot.bestF));
@@ -1339,18 +1387,24 @@
   if (store.lab && innerWidth > 980) toggleLab(true);
   requestAnimationFrame(frame);
 
-  // test ve sunum için küçük bir kapı: ?seviye=2, ?yaris=2, ?serbest
+  // sunum ve ekran görüntüsü için: ?seviye=2, ?yaris=2, ?serbest, ?bilim, ?arilar, ?ileri=3
   var q = new URLSearchParams(location.search);
-  if (q.has('ileri')) body.classList.add('snap'); // ekran görüntüsü: geçişler anında biter
+  if (q.has('ileri')) body.classList.add('snap');
   if (q.has('seviye')) startPlay(clamp((+q.get('seviye') || 1) - 1, 0, LEVELS.length - 1));
   else if (q.has('yaris')) startRace(clamp((+q.get('yaris') || 2) - 1, 0, LEVELS.length - 1));
   else if (q.has('serbest')) startFree();
+  else if (q.has('cayirlar')) goLevels();
   if (q.has('bilim')) toggleLab(true);
+  if (q.has('adil')) { G.fair = true; $('cFair').checked = true; if (G.mode === 'race') raceSetupActions(); }
   if (q.has('arilar') && G.sub === 'try') callBees();
-  if (q.has('ileri')) advance(Math.min(30, +q.get('ileri') || 3)); // ekran görüntüsü için zamanı ileri sar
+  if (q.has('basla') && G.mode === 'race') runRace();
+  if (q.has('ileri')) advance(Math.min(30, +q.get('ileri') || 3));
   tick(0);
 
   // test kapısı: arka planda çalışan sekmede zamanı elle ilerletmek için
   function advance(sec) { for (var i = 0, n = Math.round(sec * 60); i < n; i++) tick(1 / 60); }
-  window.__ari = { G: G, advance: advance, runRace: runRace, startPlay: startPlay, startRace: startRace, callBees: callBees, skipToEnd: skipToEnd, setSpeed: setSpeed, toggleLab: toggleLab, startFree: startFree };
+  window.__ari = {
+    G: G, advance: advance, runRace: runRace, startPlay: startPlay, startRace: startRace, callBees: callBees,
+    skipToEnd: skipToEnd, setSpeed: setSpeed, toggleLab: toggleLab, startFree: startFree, raceOutcome: raceOutcome
+  };
 }());
